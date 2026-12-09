@@ -1,0 +1,194 @@
+﻿name: sehgalmotors-clone
+# ==============================================================================
+# SehgalMotors.PK Clone â€” WCN Stack (Chatwoot Community Edition + n8n)
+# Free, self-hosted local Docker setup matching Project Blueprint ports:
+#   - Chatwoot CE : http://localhost:3000
+#   - n8n         : http://localhost:5678
+#   - Express API : http://localhost:5000 (runs locally or via host.docker.internal)
+#   - React Vite  : http://localhost:5173 (runs locally)
+#   - MongoDB     : mongodb://localhost:27017 (or MongoDB Atlas)
+# ==============================================================================
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: sm_chatwoot_postgres
+    restart: unless-stopped
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: ${POSTGRES_DATABASE:-chatwoot_production}
+      POSTGRES_USER: ${POSTGRES_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-chatwoot_strong_password}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USERNAME:-postgres}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - wcn_net
+
+  redis:
+    image: redis:7-alpine
+    container_name: sm_chatwoot_redis
+    restart: unless-stopped
+    command: ["sh", "-c", "redis-server --requirepass \"${REDIS_PASSWORD:-redis_strong_password}\""]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-redis_strong_password}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - wcn_net
+
+  chatwoot-rails:
+    image: chatwoot/chatwoot:latest
+    container_name: sm_chatwoot_rails
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      NODE_ENV: production
+      RAILS_ENV: production
+      INSTALLATION_ENV: docker
+      SECRET_KEY_BASE: ${CHATWOOT_SECRET_KEY_BASE:-replace_with_64_char_hex_secret_key_base_0123456789abcdef01234567}
+      FRONTEND_URL: ${CHATWOOT_FRONTEND_URL:-http://localhost:3000}
+      DEFAULT_LOCALE: en
+      FORCE_SSL: "false"
+      ENABLE_ACCOUNT_SIGNUP: "true"
+      REDIS_URL: redis://:${REDIS_PASSWORD:-redis_strong_password}@redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_strong_password}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DATABASE: ${POSTGRES_DATABASE:-chatwoot_production}
+      POSTGRES_USERNAME: ${POSTGRES_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-chatwoot_strong_password}
+      ACTIVE_STORAGE_SERVICE: local
+      RAILS_LOG_TO_STDOUT: "true"
+      ENABLE_LOCAL_WEBHOOKS: "true"
+      SAFE_FETCH_ALLOW_PRIVATE_NETWORK: "true"
+      RACK_TIMEOUT_SERVICE_TIMEOUT: ${RACK_TIMEOUT_SERVICE_TIMEOUT:-60}
+    volumes:
+      - chatwoot_storage:/app/storage
+    entrypoint: docker/entrypoints/rails.sh
+    command: ["bundle", "exec", "rails", "s", "-p", "3000", "-b", "0.0.0.0"]
+    networks:
+      - wcn_net
+
+  chatwoot-sidekiq:
+    image: chatwoot/chatwoot:latest
+    container_name: sm_chatwoot_sidekiq
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      NODE_ENV: production
+      RAILS_ENV: production
+      INSTALLATION_ENV: docker
+      SECRET_KEY_BASE: ${CHATWOOT_SECRET_KEY_BASE:-replace_with_64_char_hex_secret_key_base_0123456789abcdef01234567}
+      FRONTEND_URL: ${CHATWOOT_FRONTEND_URL:-http://localhost:3000}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-redis_strong_password}@redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_strong_password}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DATABASE: ${POSTGRES_DATABASE:-chatwoot_production}
+      POSTGRES_USERNAME: ${POSTGRES_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-chatwoot_strong_password}
+      ACTIVE_STORAGE_SERVICE: local
+      RAILS_LOG_TO_STDOUT: "true"
+      ENABLE_LOCAL_WEBHOOKS: "true"
+      SAFE_FETCH_ALLOW_PRIVATE_NETWORK: "true"
+      SIDEKIQ_CONCURRENCY: "3"
+    volumes:
+      - chatwoot_storage:/app/storage
+    command: ["bundle", "exec", "sidekiq", "-C", "config/sidekiq.yml"]
+    networks:
+      - wcn_net
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: sm_n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      N8N_HOST: ${N8N_HOST:-localhost}
+      N8N_PORT: 5678
+      DB_SQLITE_POOL_SIZE: "5"
+      N8N_PROTOCOL: ${N8N_PROTOCOL:-http}
+      WEBHOOK_URL: ${N8N_WEBHOOK_URL:-http://localhost:5678/}
+      N8N_SECURE_COOKIE: "false"
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      GENERIC_TIMEZONE: Asia/Karachi
+      TZ: Asia/Karachi
+      # Environment variables consumed by imported n8n workflow JSONs
+      API_BASE_URL: ${API_BASE_URL:-http://host.docker.internal:5000}
+      N8N_WEBHOOK_SECRET: ${N8N_WEBHOOK_SECRET:-sehgalmotors_n8n_shared_secret}
+      CHATWOOT_API_URL: ${CHATWOOT_API_URL:-http://chatwoot-rails:3000}
+      CHATWOOT_API_ACCESS_TOKEN: ${CHATWOOT_API_ACCESS_TOKEN:-your_chatwoot_bot_or_user_token}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-your_gemini_api_key}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      BREVO_API_KEY: ${BREVO_API_KEY:-your_brevo_api_key}
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-sales@sehgalmotors.pk}
+      BREVO_SENDER_NAME: ${BREVO_SENDER_NAME:-SehgalMotors.PK}
+      ADMIN_ALERT_EMAIL: ${ADMIN_ALERT_EMAIL:-admin@sehgalmotors.pk}
+      WAHA_API_URL: ${WAHA_API_URL:-http://sm_waha:3000}
+      WAHA_API_KEY: ${WAHA_API_KEY:-doommotors_waha_key}
+      WHATSAPP_PROVIDER: ${WHATSAPP_PROVIDER:-evolution}
+      EVOLUTION_API_URL: ${EVOLUTION_API_URL:-http://host.docker.internal:8080}
+      EVOLUTION_API_KEY: ${EVOLUTION_API_KEY:-your_evolution_api_key}
+      EVOLUTION_INSTANCE_NAME: ${EVOLUTION_INSTANCE_NAME:-sehgalmotors}
+      WHATSAPP_CLOUD_TOKEN: ${WHATSAPP_CLOUD_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n-workflows:/workflows:ro
+    networks:
+      - wcn_net
+
+  waha:
+    image: devlikeapro/waha:latest
+    container_name: sm_waha
+    restart: unless-stopped
+    ports:
+      - "3001:3000"
+    environment:
+      WAHA_API_KEY: ${WAHA_API_KEY:-doommotors_waha_key}
+      WAHA_DASHBOARD_ENABLED: "true"
+      WAHA_DASHBOARD_USERNAME: admin
+      WAHA_DASHBOARD_PASSWORD: admin
+      WHATSAPP_DEFAULT_ENGINE: NOWEB
+      WHATSAPP_START_SESSION: default
+    volumes:
+      - waha_sessions:/app/.sessions
+    networks:
+      - wcn_net
+
+volumes:
+  waha_sessions:
+  postgres_data:
+  redis_data:
+  chatwoot_storage:
+  n8n_data:
+
+networks:
+  wcn_net:
+    driver: bridge
+

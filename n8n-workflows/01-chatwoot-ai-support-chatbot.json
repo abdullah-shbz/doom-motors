@@ -1,0 +1,266 @@
+{
+    "name":  "01 - DOOM Motors AI Support Chatbot (Chatwoot CE + Gemini)",
+    "nodes":  [
+                  {
+                      "parameters":  {
+                                         "httpMethod":  "POST",
+                                         "path":  "chatwoot-ai-bot",
+                                         "responseMode":  "onReceived",
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "node-webhook-chatwoot",
+                      "name":  "Chatwoot Webhook",
+                      "type":  "n8n-nodes-base.webhook",
+                      "typeVersion":  2,
+                      "position":  [
+                                       220,
+                                       300
+                                   ],
+                      "webhookId":  "b026fe04-02b0-4c5d-ad1b-94532b5d7221"
+                  },
+                  {
+                      "parameters":  {
+                                         "conditions":  {
+                                                            "options":  {
+                                                                            "caseSensitive":  true,
+                                                                            "leftValue":  "",
+                                                                            "typeValidation":  "strict"
+                                                                        },
+                                                            "conditions":  [
+                                                                               {
+                                                                                   "id":  "cond-event",
+                                                                                   "leftValue":  "={{ $json.body.event }}",
+                                                                                   "rightValue":  "message_created",
+                                                                                   "operator":  {
+                                                                                                    "type":  "string",
+                                                                                                    "operation":  "equals"
+                                                                                                }
+                                                                               },
+                                                                               {
+                                                                                   "id":  "cond-msg-type",
+                                                                                   "leftValue":  "={{ $json.body.message_type }}",
+                                                                                   "rightValue":  "incoming",
+                                                                                   "operator":  {
+                                                                                                    "type":  "string",
+                                                                                                    "operation":  "equals"
+                                                                                                }
+                                                                               },
+                                                                               {
+                                                                                   "id":  "cond-not-private",
+                                                                                   "leftValue":  "={{ $json.body.private }}",
+                                                                                   "rightValue":  false,
+                                                                                   "operator":  {
+                                                                                                    "type":  "boolean",
+                                                                                                    "operation":  "equals"
+                                                                                                }
+                                                                               }
+                                                                           ],
+                                                            "combinator":  "and"
+                                                        },
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "node-filter-incoming",
+                      "name":  "Only Incoming Customer Messages",
+                      "type":  "n8n-nodes-base.if",
+                      "typeVersion":  2,
+                      "position":  [
+                                       460,
+                                       300
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "url":  "={{ $env.API_BASE_URL }}/api/webhooks/n8n/catalog-summary",
+                                         "sendHeaders":  true,
+                                         "headerParameters":  {
+                                                                  "parameters":  [
+                                                                                     {
+                                                                                         "name":  "x-n8n-secret",
+                                                                                         "value":  "={{ $env.N8N_WEBHOOK_SECRET }}"
+                                                                                     }
+                                                                                 ]
+                                                              },
+                                         "options":  {
+                                                         "timeout":  10000
+                                                     }
+                                     },
+                      "id":  "node-fetch-catalog",
+                      "name":  "Fetch Live Catalog \u0026 Branches",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       700,
+                                       220
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "jsCode":  "const webhook = $(\u0027Chatwoot Webhook\u0027).first().json.body;\nconst catalogData = $input.first().json;\nconst customerMessage = webhook.content || \u0027\u0027;\nconst orderMatch = customerMessage.match(/SM-[A-Z0-9]{4,10}/i);\n\nconst productsText = (catalogData.products || [])\n  .slice(0, 25)\n  .map(p =\u003e `- ${p.title} | Rs. ${p.price} | Category: ${p.category} | Stock: ${p.stock} | SKU: ${p.sku}`)\n  .join(\u0027\\n\u0027);\n\nconst branchesText = (catalogData.branches || [])\n  .map(b =\u003e `- ${b.name} (${b.city} - ${b.type}): ${b.address} | Call: ${(b.phones || []).join(\u0027, \u0027)}`)\n  .join(\u0027\\n\u0027);\n\nreturn [{\n  json: {\n    accountId: webhook.account?.id || 1,\n    conversationId: webhook.conversation?.id,\n    senderName: webhook.sender?.name || \u0027Customer\u0027,\n    customerMessage,\n    detectedOrderNumber: orderMatch ? orderMatch[0].toUpperCase() : \u0027\u0027,\n    productsText,\n    branchesText\n  }\n}];"
+                                     },
+                      "id":  "node-build-context",
+                      "name":  "Prepare AI Context",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       940,
+                                       220
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "method":  "POST",
+                                         "url":  "https://api.groq.com/openai/v1/chat/completions",
+                                         "sendHeaders":  true,
+                                         "headerParameters":  {
+                                                                  "parameters":  [
+                                                                                     {
+                                                                                         "name":  "Content-Type",
+                                                                                         "value":  "application/json"
+                                                                                     },
+                                                                                     {
+                                                                                         "name":  "Authorization",
+                                                                                         "value":  "={{ \"Bearer \" + $env.GROQ_API_KEY }}"
+                                                                                     }
+                                                                                 ]
+                                                              },
+                                         "sendBody":  true,
+                                         "specifyBody":  "json",
+                                         "jsonBody":  "={\n  \"model\": \"openai/gpt-oss-20b\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are the official AI Customer Support Assistant for DOOM Motors (Pakistan\u0027s largest car accessories, LED lighting, modifications \u0026 Maximus PPF store since 2010). Reply concisely, warmly, and accurately in the same language as the customer (English or Roman Urdu). Include exact PKR prices from the catalog when relevant. If they ask to track an order number, advise them to check /track-order or share their order number SM-XXXXXX.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": {{ JSON.stringify(\"Store Facts:\\n- Helpline / WhatsApp: 0311-1222357 | Email: sales@doommotors.pk\\n- Standard nationwide shipping: Rs. 150 (1-3 working days), Cash on Delivery (COD) available across Pakistan\\n- Optional Add-ons: Insured Shipping (Rs. 100), 30 Days Extended Return (Rs. 200), Extra Safe Box (Rs. 80)\\n- Return Policy: 7-day easy return \u0026 exchange\\n- Branch Timings: 10:00 AM - 9:00 PM, open all 7 days\\n- PPF Installation: Full car in 1 day, aftercare check-up after 10 days\\n\\nLive Products:\\n\" + $json.productsText + \"\\n\\nBranches:\\n\" + $json.branchesText + \"\\n\\nCustomer Name: \" + $json.senderName + \"\\nCustomer Message: \" + $json.customerMessage) }}\n    }\n  ],\n  \"temperature\": 0.4,\n  \"max_tokens\": 400\n}",
+                                         "options":  {
+                                                         "timeout":  20000
+                                                     }
+                                     },
+                      "id":  "node-gemini-reply",
+                      "name":  "Generate Reply (Groq)",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       1180,
+                                       220
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "jsCode":  "const ctx = $(\u0027Prepare AI Context\u0027).first().json;\nconst ai = $input.first().json;\nconst replyText = ai?.choices?.[0]?.message?.content\n  || \u0027Thank you for contacting DOOM Motors! Please call or WhatsApp us at 0311-1222357 for immediate assistance.\u0027;\n\nreturn [{\n  json: {\n    accountId: ctx.accountId,\n    conversationId: ctx.conversationId,\n    replyText: replyText.trim()\n  }\n}];"
+                                     },
+                      "id":  "node-extract-reply",
+                      "name":  "Extract AI Reply",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       1420,
+                                       220
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "method":  "POST",
+                                         "url":  "={{ $env.CHATWOOT_API_URL }}/api/v1/accounts/{{ $json.accountId }}/conversations/{{ $json.conversationId }}/messages",
+                                         "sendHeaders":  true,
+                                         "headerParameters":  {
+                                                                  "parameters":  [
+                                                                                     {
+                                                                                         "name":  "api_access_token",
+                                                                                         "value":  "={{ $env.CHATWOOT_API_ACCESS_TOKEN }}"
+                                                                                     },
+                                                                                     {
+                                                                                         "name":  "Content-Type",
+                                                                                         "value":  "application/json"
+                                                                                     }
+                                                                                 ]
+                                                              },
+                                         "sendBody":  true,
+                                         "specifyBody":  "json",
+                                         "jsonBody":  "={\n  \"content\": {{ JSON.stringify($json.replyText) }},\n  \"message_type\": \"outgoing\",\n  \"private\": false\n}",
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "node-send-chatwoot",
+                      "name":  "Reply in Chatwoot",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       1660,
+                                       220
+                                   ]
+                  }
+              ],
+    "connections":  {
+                        "Chatwoot Webhook":  {
+                                                 "main":  [
+                                                              [
+                                                                  {
+                                                                      "node":  "Only Incoming Customer Messages",
+                                                                      "type":  "main",
+                                                                      "index":  0
+                                                                  }
+                                                              ]
+                                                          ]
+                                             },
+                        "Only Incoming Customer Messages":  {
+                                                                "main":  [
+                                                                             [
+                                                                                 {
+                                                                                     "node":  "Fetch Live Catalog \u0026 Branches",
+                                                                                     "type":  "main",
+                                                                                     "index":  0
+                                                                                 }
+                                                                             ]
+                                                                         ]
+                                                            },
+                        "Fetch Live Catalog \u0026 Branches":  {
+                                                                   "main":  [
+                                                                                [
+                                                                                    {
+                                                                                        "node":  "Prepare AI Context",
+                                                                                        "type":  "main",
+                                                                                        "index":  0
+                                                                                    }
+                                                                                ]
+                                                                            ]
+                                                               },
+                        "Prepare AI Context":  {
+                                                   "main":  [
+                                                                [
+                                                                    {
+                                                                        "node":  "Generate Reply (Groq)",
+                                                                        "type":  "main",
+                                                                        "index":  0
+                                                                    }
+                                                                ]
+                                                            ]
+                                               },
+                        "Extract AI Reply":  {
+                                                 "main":  [
+                                                              [
+                                                                  {
+                                                                      "node":  "Reply in Chatwoot",
+                                                                      "type":  "main",
+                                                                      "index":  0
+                                                                  }
+                                                              ]
+                                                          ]
+                                             },
+                        "Generate Reply (Groq)":  {
+                                                      "main":  [
+                                                                   [
+                                                                       {
+                                                                           "node":  "Extract AI Reply",
+                                                                           "type":  "main",
+                                                                           "index":  0
+                                                                       }
+                                                                   ]
+                                                               ]
+                                                  }
+                    },
+    "active":  false,
+    "settings":  {
+                     "executionOrder":  "v1"
+                 },
+    "versionId":  "1"
+}

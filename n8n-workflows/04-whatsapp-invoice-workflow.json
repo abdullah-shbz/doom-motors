@@ -1,0 +1,143 @@
+{
+    "name":  "04 - DOOM Motors WhatsApp Invoice Automation",
+    "nodes":  [
+                  {
+                      "parameters":  {
+                                         "httpMethod":  "POST",
+                                         "path":  "whatsapp-invoice",
+                                         "responseMode":  "onReceived",
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "node-wa-webhook",
+                      "name":  "WhatsApp Invoice Webhook",
+                      "type":  "n8n-nodes-base.webhook",
+                      "typeVersion":  2,
+                      "position":  [
+                                       220,
+                                       300
+                                   ],
+                      "webhookId":  "whatsapp-invoice"
+                  },
+                  {
+                      "parameters":  {
+                                         "jsCode":  "const o = $input.first().json.body || $input.first().json;\nlet rawPhone = String(o.customerInfo?.phone || \u0027\u0027).replace(/[^0-9]/g, \u0027\u0027);\nif (rawPhone.startsWith(\u002703\u0027)) rawPhone = \u002792\u0027 + rawPhone.slice(1);\nelse if (rawPhone.startsWith(\u00273\u0027) \u0026\u0026 rawPhone.length === 10) rawPhone = \u002792\u0027 + rawPhone;\n\nconst itemsList = (o.items || []).map(i =\u003e `\\u2022 ${i.title} x${i.quantity} \\u2014 Rs. ${(i.price * i.quantity).toLocaleString()}`).join(\u0027\\n\u0027);\n\nconst message = `*DOOM MOTORS \\u2014 Order Confirmed!*\\n\\n` +\n  `Order #: *${o.orderNumber}*\\n` +\n  `Customer: ${o.customerInfo?.firstName || \u0027\u0027} ${o.customerInfo?.lastName || \u0027\u0027}\\n` +\n  `City: ${o.customerInfo?.city || \u0027\u0027}\\n\\n` +\n  `*Items:*\\n${itemsList}\\n\\n` +\n  `Shipping: Rs. ${(o.shippingFee || 150).toLocaleString()}\\n` +\n  `*Grand Total: PKR Rs. ${(o.total || 0).toLocaleString()}* (${o.paymentMethod || \u0027COD\u0027})\\n` +\n  (o.invoiceUrl ? `\\nPDF Invoice: ${o.invoiceUrl}\\n` : \u0027\u0027) +\n  `\\nDelivery in 1-3 working days. Need help? Call 0311-1222357.`;\n\nreturn [{\n  json: {\n    orderId: o.orderId,\n    phone: rawPhone,\n    message\n  }\n}];"
+                                     },
+                      "id":  "node-format-wa",
+                      "name":  "Format Pakistani Phone \u0026 Message",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       460,
+                                       300
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "method":  "POST",
+                                         "url":  "={{ $env.WAHA_API_URL }}/api/sendText",
+                                         "sendHeaders":  true,
+                                         "headerParameters":  {
+                                                                  "parameters":  [
+                                                                                     {
+                                                                                         "name":  "X-Api-Key",
+                                                                                         "value":  "={{ $env.WAHA_API_KEY }}"
+                                                                                     },
+                                                                                     {
+                                                                                         "name":  "Content-Type",
+                                                                                         "value":  "application/json"
+                                                                                     }
+                                                                                 ]
+                                                              },
+                                         "sendBody":  true,
+                                         "specifyBody":  "json",
+                                         "jsonBody":  "={\n  \"session\": \"default\",\n  \"chatId\": \"{{ $json.phone }}@c.us\",\n  \"text\": {{ JSON.stringify($json.message) }}\n}",
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "node-send-wa",
+                      "name":  "Send WhatsApp via WAHA",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       720,
+                                       300
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "method":  "POST",
+                                         "url":  "={{ $env.API_BASE_URL }}/api/webhooks/n8n/invoice-status",
+                                         "sendHeaders":  true,
+                                         "headerParameters":  {
+                                                                  "parameters":  [
+                                                                                     {
+                                                                                         "name":  "x-n8n-secret",
+                                                                                         "value":  "={{ $env.N8N_WEBHOOK_SECRET }}"
+                                                                                     },
+                                                                                     {
+                                                                                         "name":  "Content-Type",
+                                                                                         "value":  "application/json"
+                                                                                     }
+                                                                                 ]
+                                                              },
+                                         "sendBody":  true,
+                                         "specifyBody":  "json",
+                                         "jsonBody":  "={\n  \"orderId\": {{ JSON.stringify($(\u0027Format Pakistani Phone \u0026 Message\u0027).first().json.orderId) }},\n  \"whatsappInvoiceSent\": true\n}",
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "node-mark-wa-sent",
+                      "name":  "Mark WhatsApp Sent in API",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       980,
+                                       300
+                                   ]
+                  }
+              ],
+    "connections":  {
+                        "WhatsApp Invoice Webhook":  {
+                                                         "main":  [
+                                                                      [
+                                                                          {
+                                                                              "node":  "Format Pakistani Phone \u0026 Message",
+                                                                              "type":  "main",
+                                                                              "index":  0
+                                                                          }
+                                                                      ]
+                                                                  ]
+                                                     },
+                        "Format Pakistani Phone \u0026 Message":  {
+                                                                      "main":  [
+                                                                                   [
+                                                                                       {
+                                                                                           "node":  "Send WhatsApp via WAHA",
+                                                                                           "type":  "main",
+                                                                                           "index":  0
+                                                                                       }
+                                                                                   ]
+                                                                               ]
+                                                                  },
+                        "Send WhatsApp via WAHA":  {
+                                                       "main":  [
+                                                                    [
+                                                                        {
+                                                                            "node":  "Mark WhatsApp Sent in API",
+                                                                            "type":  "main",
+                                                                            "index":  0
+                                                                        }
+                                                                    ]
+                                                                ]
+                                                   }
+                    },
+    "active":  false,
+    "settings":  {
+                     "executionOrder":  "v1"
+                 },
+    "versionId":  "1"
+}

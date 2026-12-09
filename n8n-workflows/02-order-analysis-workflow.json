@@ -1,0 +1,143 @@
+{
+    "name":  "02 - DOOM Motors Order Analysis \u0026 Fraud/Priority AI",
+    "nodes":  [
+                  {
+                      "parameters":  {
+                                         "httpMethod":  "POST",
+                                         "path":  "order-analysis",
+                                         "responseMode":  "onReceived",
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "node-order-webhook",
+                      "name":  "New Order Webhook",
+                      "type":  "n8n-nodes-base.webhook",
+                      "typeVersion":  2,
+                      "position":  [
+                                       220,
+                                       300
+                                   ],
+                      "webhookId":  "9816fe1f-888c-4241-b204-855627f9f13a"
+                  },
+                  {
+                      "parameters":  {
+                                         "method":  "POST",
+                                         "url":  "https://api.groq.com/openai/v1/chat/completions",
+                                         "sendHeaders":  true,
+                                         "headerParameters":  {
+                                                                  "parameters":  [
+                                                                                     {
+                                                                                         "name":  "Content-Type",
+                                                                                         "value":  "application/json"
+                                                                                     },
+                                                                                     {
+                                                                                         "name":  "Authorization",
+                                                                                         "value":  "={{ \"Bearer \" + $env.GROQ_API_KEY }}"
+                                                                                     }
+                                                                                 ]
+                                                              },
+                                         "sendBody":  true,
+                                         "specifyBody":  "json",
+                                         "jsonBody":  "={\n  \"model\": \"openai/gpt-oss-20b\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You analyze e-commerce orders for DOOM Motors (Pakistan). Return ONLY valid JSON with keys: riskLevel (\u0027Low\u0027 | \u0027Medium\u0027 | \u0027High\u0027), summary (1-2 concise sentences), recommendedAction (1 short actionable instruction for fulfillment team).\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": {{ JSON.stringify(\"Analyze this order. Rules: High value COD (\u003e Rs. 25,000) should be Medium or High risk requiring phone confirmation before dispatch. Check if WhatsApp/phone and address look complete. Mention any add-ons selected.\\n\\nOrder Payload:\\n\" + JSON.stringify($json.body)) }}\n    }\n  ],\n  \"temperature\": 0.2,\n  \"response_format\": {\n    \"type\": \"json_object\"\n  }\n}",
+                                         "options":  {
+                                                         "timeout":  20000
+                                                     }
+                                     },
+                      "id":  "node-gemini-analyze",
+                      "name":  "AI Order Risk \u0026 Fulfillment Analysis",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       480,
+                                       300
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "jsCode":  "const order = $(\u0027New Order Webhook\u0027).first().json.body;\nconst rawText = $input.first().json?.choices?.[0]?.message?.content || \u0027{}\u0027;\nlet parsed = { riskLevel: \u0027Low\u0027, summary: \u0027Standard COD order ready for dispatch.\u0027, recommendedAction: \u0027Pack and ship via standard courier.\u0027 };\ntry {\n  parsed = JSON.parse(rawText.replace(/```json|```/g, \u0027\u0027).trim());\n} catch (e) {}\n\nreturn [{\n  json: {\n    orderId: order.orderId,\n    orderNumber: order.orderNumber,\n    total: order.total,\n    city: order.customerInfo?.city || order.shippingAddress?.city || \u0027Pakistan\u0027,\n    riskLevel: parsed.riskLevel || \u0027Low\u0027,\n    summary: parsed.summary || \u0027Automated analysis complete.\u0027,\n    recommendedAction: parsed.recommendedAction || \u0027Proceed with fulfillment.\u0027\n  }\n}];"
+                                     },
+                      "id":  "node-parse-analysis",
+                      "name":  "Parse AI Analysis JSON",
+                      "type":  "n8n-nodes-base.code",
+                      "typeVersion":  2,
+                      "position":  [
+                                       740,
+                                       300
+                                   ]
+                  },
+                  {
+                      "parameters":  {
+                                         "method":  "POST",
+                                         "url":  "={{ $env.API_BASE_URL }}/api/webhooks/n8n/order-analysis",
+                                         "sendHeaders":  true,
+                                         "headerParameters":  {
+                                                                  "parameters":  [
+                                                                                     {
+                                                                                         "name":  "x-n8n-secret",
+                                                                                         "value":  "={{ $env.N8N_WEBHOOK_SECRET }}"
+                                                                                     },
+                                                                                     {
+                                                                                         "name":  "Content-Type",
+                                                                                         "value":  "application/json"
+                                                                                     }
+                                                                                 ]
+                                                              },
+                                         "sendBody":  true,
+                                         "specifyBody":  "json",
+                                         "jsonBody":  "={\n  \"orderId\": {{ JSON.stringify($json.orderId) }},\n  \"riskLevel\": {{ JSON.stringify($json.riskLevel) }},\n  \"summary\": {{ JSON.stringify($json.summary) }},\n  \"recommendedAction\": {{ JSON.stringify($json.recommendedAction) }}\n}",
+                                         "options":  {
+
+                                                     }
+                                     },
+                      "id":  "node-save-analysis",
+                      "name":  "Save Analysis to MongoDB via API",
+                      "type":  "n8n-nodes-base.httpRequest",
+                      "typeVersion":  4.2,
+                      "position":  [
+                                       1000,
+                                       300
+                                   ]
+                  }
+              ],
+    "connections":  {
+                        "New Order Webhook":  {
+                                                  "main":  [
+                                                               [
+                                                                   {
+                                                                       "node":  "AI Order Risk \u0026 Fulfillment Analysis",
+                                                                       "type":  "main",
+                                                                       "index":  0
+                                                                   }
+                                                               ]
+                                                           ]
+                                              },
+                        "AI Order Risk \u0026 Fulfillment Analysis":  {
+                                                                          "main":  [
+                                                                                       [
+                                                                                           {
+                                                                                               "node":  "Parse AI Analysis JSON",
+                                                                                               "type":  "main",
+                                                                                               "index":  0
+                                                                                           }
+                                                                                       ]
+                                                                                   ]
+                                                                      },
+                        "Parse AI Analysis JSON":  {
+                                                       "main":  [
+                                                                    [
+                                                                        {
+                                                                            "node":  "Save Analysis to MongoDB via API",
+                                                                            "type":  "main",
+                                                                            "index":  0
+                                                                        }
+                                                                    ]
+                                                                ]
+                                                   }
+                    },
+    "active":  false,
+    "settings":  {
+                     "executionOrder":  "v1"
+                 },
+    "versionId":  "1"
+}

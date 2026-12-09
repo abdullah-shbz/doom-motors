@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+client/node_modules/
+server/node_modules/
+
+# Environment variables (NEVER commit secrets!)
+.env
+.env.local
+.env.*.local
+server/.env
+client/.env
+.env.docker
+
+# Production builds
+client/dist/
+client/build/
+server/dist/
+server/uploads/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Docker local data
+docker-data/
+postgres_data/
+redis_data/
+n8n_data/
+
+# Local Snapshots & Backups
+snapshots/
+*.bak

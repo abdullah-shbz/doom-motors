@@ -1,0 +1,28 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+}
+
+.trending-gradient {
+  background: linear-gradient(90deg, #0B0D0C 0%, #064E3B 50%, #1E293B 100%);
+}
+
+.checkout-gradient {
+  background: linear-gradient(90deg, #0B0D0C 0%, #064E3B 50%, #0B0D0C 100%);
+}
+
+.ppf-gradient {
+  background: linear-gradient(135deg, #022C22 0%, #064E3B 58%, #1E293B 100%);
+}
+
+.collection-lime {
+  background: linear-gradient(110deg, #064E3B 0%, #065F46 55%, #334155 100%);
+}
