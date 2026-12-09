@@ -1,4 +1,4 @@
-const PDFDocument = require('pdfkit');
+﻿const PDFDocument = require('pdfkit');
 const fs = require('fs');
 const path = require('path');
 const { isCloudinaryConfigured, uploadBufferToCloudinary } = require('../config/cloudinary');
@@ -65,7 +65,7 @@ const generateInvoicePDFBuffer = (order) =>
     if (order.addOns?.extendedReturn) addOnsList.push('30 Days Extended Return (Rs. 200)');
     if (order.addOns?.extraSafeBox) addOnsList.push('Extra Safe Box (Rs. 80)');
     if (addOnsList.length) {
-      doc.fontSize(9).fillColor('#4B5563').text(`Selected Add-ons: ${addOnsList.join(' • ')}`, 55, y);
+      doc.fontSize(9).fillColor('#4B5563').text(`Selected Add-ons: ${addOnsList.join(' â€¢ ')}`, 55, y);
       y += 20;
     }
 
@@ -111,10 +111,11 @@ const createAndStoreInvoice = async (order, baseUrl = '') => {
   }
 
   // Graceful local fallback so invoices work even before Cloudinary keys are pasted
-  const dir = path.join(__dirname, '../../uploads/invoices');
+  const dir = (process.env.VERCEL ? '/tmp/invoices' : path.join(__dirname, '../../uploads/invoices'));
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, filename), pdfBuffer);
   return { url: `${baseUrl}/invoices/${filename}`, buffer: pdfBuffer };
 };
 
 module.exports = { generateInvoicePDFBuffer, createAndStoreInvoice };
+

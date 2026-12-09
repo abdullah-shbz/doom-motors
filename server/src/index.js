@@ -1,4 +1,4 @@
-require('dotenv').config();
+﻿require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -63,7 +63,7 @@ const apiLimiter = rateLimit({
 app.use('/api', apiLimiter);
 
 // Serve locally generated fallback invoices if Cloudinary isn't configured yet
-app.use('/invoices', express.static(path.join(__dirname, '../uploads/invoices')));
+app.use('/invoices', express.static((process.env.VERCEL ? '/tmp/invoices' : path.join(__dirname, '../uploads/invoices'))));
 
 // Health check (verifies MongoDB + seeded catalog counts locally and on Railway)
 const mongoose = require('mongoose');
@@ -91,6 +91,16 @@ app.get('/api/health', async (req, res) => {
     hint: productsCount === 0 ? 'Run "npm run seed" inside server/ to populate the 24-product catalog.' : undefined,
     timestamp: new Date().toISOString(),
   });
+});
+
+// Ensure MongoDB connects before handling serverless requests
+app.use(async (req, res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    next(err);
+  }
 });
 
 // Mount routes
@@ -128,6 +138,11 @@ mongoose.connection.once('open', async () => {
   } catch (_) {}
 });
 
-app.listen(PORT, () => {
-  console.log(`SehgalMotors.PK API running on port ${PORT}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`SehgalMotors.PK API running on port ${PORT}`);
+  });
+}
+
+module.exports = app;
+
