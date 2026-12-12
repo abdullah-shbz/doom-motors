@@ -98,7 +98,7 @@ router.post('/', optionalAuth, async (req, res, next) => {
     await order.save();
 
     // Trigger n8n workflows asynchronously (non-blocking)
-    notifyOrderAutomations(order).catch(() => {});
+    await notifyOrderAutomations(order);
 
     res.status(201).json({ order });
   } catch (err) {

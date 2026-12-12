@@ -8,7 +8,7 @@ const triggerN8nWorkflow = async (pathSegment, payload) => {
   try {
     await axios.post(url, payload, {
       headers: {
-        'Content-Type': 'application/json',
+        'Content-Type': 'application/json', 'X-Pinggy-No-Screen': 'true',
         'x-n8n-secret': process.env.N8N_WEBHOOK_SECRET || 'sehgalmotors_n8n_shared_secret',
       },
       timeout: 5000,
