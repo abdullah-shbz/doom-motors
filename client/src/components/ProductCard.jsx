@@ -5,8 +5,11 @@ import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 
 export default function ProductCard({ product }) {
-  const { addToCart } = useCart();
+  const { items, addToCart } = useCart();
   const { user, toggleWishlist } = useAuth();
+  const outOfStock = typeof product.stock === 'number' && product.stock <= 0;
+  const inCartQty = items.find((i) => i.product === product._id)?.quantity || 0;
+  const maxReached = typeof product.stock === 'number' && inCartQty >= product.stock;
 
   const discount =
     product.compareAtPrice && product.compareAtPrice > product.price
@@ -32,10 +35,16 @@ export default function ProductCard({ product }) {
           />
         </Link>
 
-        {discount > 0 && (
-          <span className="absolute top-2.5 left-2.5 bg-red-600 text-white text-[11px] font-extrabold px-2 py-0.5 rounded">
-            -{discount}%
+        {outOfStock ? (
+          <span className="absolute top-2.5 left-2.5 bg-neutral-900 text-white text-[11px] font-extrabold px-2 py-0.5 rounded">
+            OUT OF STOCK
           </span>
+        ) : (
+          discount > 0 && (
+            <span className="absolute top-2.5 left-2.5 bg-red-600 text-white text-[11px] font-extrabold px-2 py-0.5 rounded">
+              -{discount}%
+            </span>
+          )
         )}
 
         {user && (
@@ -54,8 +63,9 @@ export default function ProductCard({ product }) {
 
         <button
           onClick={() => addToCart(product, 1)}
-          className="absolute bottom-2.5 right-2.5 bg-[#D4AF37] hover:bg-amber-500 text-black p-2 rounded-full shadow-md opacity-95 group-hover:opacity-100 transition"
-          title="Quick Add to Cart"
+          disabled={outOfStock || maxReached}
+          className="absolute bottom-2.5 right-2.5 bg-[#D4AF37] hover:bg-amber-500 text-black p-2 rounded-full shadow-md opacity-95 group-hover:opacity-100 transition disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-[#D4AF37]"
+          title={outOfStock ? 'Out of Stock' : maxReached ? 'Max Stock in Cart' : 'Quick Add to Cart'}
         >
           <ShoppingBag className="w-4 h-4" />
         </button>

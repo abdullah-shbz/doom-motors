@@ -25,6 +25,7 @@ router.post('/', optionalAuth, async (req, res, next) => {
     // Verify prices & stock from DB where available
     let subtotal = 0;
     const normalizedItems = [];
+    const stockDeductions = [];
     for (const item of items) {
       const qty = Math.max(1, Number(item.quantity) || 1);
       let price = Number(item.price) || 0;
@@ -34,16 +35,22 @@ router.post('/', optionalAuth, async (req, res, next) => {
 
       if (item.product) {
         const dbProduct = await Product.findById(item.product);
-        if (dbProduct) {
-          price = dbProduct.price;
-          title = dbProduct.title;
-          image = dbProduct.images?.[0] || image;
-          sku = dbProduct.sku;
-          if (dbProduct.stock >= qty) {
-            dbProduct.stock -= qty;
-            await dbProduct.save();
-          }
+        if (!dbProduct) {
+          return res.status(404).json({ message: `Product "${title || 'Item'}" is no longer available` });
         }
+        if (dbProduct.stock <= 0) {
+          return res.status(400).json({ message: `"${dbProduct.title}" is currently out of stock` });
+        }
+        if (dbProduct.stock < qty) {
+          return res.status(400).json({
+            message: `Only ${dbProduct.stock} unit(s) of "${dbProduct.title}" available in stock`,
+          });
+        }
+        price = dbProduct.price;
+        title = dbProduct.title;
+        image = dbProduct.images?.[0] || image;
+        sku = dbProduct.sku;
+        stockDeductions.push({ productId: dbProduct._id, title: dbProduct.title, qty });
       }
 
       subtotal += price * qty;
@@ -55,6 +62,25 @@ router.post('/', optionalAuth, async (req, res, next) => {
         price,
         quantity: qty,
       });
+    }
+
+    // Atomically deduct stock for each ordered product
+    const appliedDeductions = [];
+    for (const d of stockDeductions) {
+      const updated = await Product.findOneAndUpdate(
+        { _id: d.productId, stock: { $gte: d.qty } },
+        { $inc: { stock: -d.qty } },
+        { new: true }
+      );
+      if (!updated) {
+        for (const prev of appliedDeductions) {
+          await Product.updateOne({ _id: prev.productId }, { $inc: { stock: prev.qty } });
+        }
+        return res.status(400).json({
+          message: `Insufficient stock available for "${d.title}"`,
+        });
+      }
+      appliedDeductions.push(d);
     }
 
     // SehgalMotors.PK exact add-on pricing from screenshots

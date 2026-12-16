@@ -20,7 +20,7 @@ import ProductCard from '../components/ProductCard';
 export default function ProductDetailPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
-  const { addToCart, addOns, setAddOns } = useCart();
+  const { items, addToCart, addOns, setAddOns } = useCart();
   const { user } = useAuth();
 
   const [product, setProduct] = useState(null);
@@ -38,6 +38,7 @@ export default function ProductDetailPage() {
       .then((res) => {
         setProduct(res.data.product);
         setRelated(res.data.related || []);
+        setQty(1);
       })
       .catch(() => setProduct(null));
   }, [slug]);
@@ -46,8 +47,16 @@ export default function ProductDetailPage() {
     return <div className="py-24 text-center text-neutral-500 text-sm">Loading product details...</div>;
   }
 
+  const outOfStock = typeof product.stock === 'number' && product.stock <= 0;
+  const inCartQty = items.find((i) => i.product === product._id)?.quantity || 0;
+  const remainingStock =
+    typeof product.stock === 'number' ? Math.max(0, product.stock - inCartQty) : Infinity;
+
   const handleBuyNow = () => {
-    addToCart(product, qty, false);
+    if (outOfStock) return;
+    if (remainingStock > 0) {
+      addToCart(product, Math.min(remainingStock, qty), false);
+    }
     navigate('/checkout');
   };
 
@@ -114,6 +123,12 @@ export default function ProductDetailPage() {
             {product.title}
           </h1>
 
+          {outOfStock && (
+            <div className="mt-3 inline-block bg-red-600 text-white text-xs font-extrabold uppercase px-3 py-1 rounded">
+              OUT OF STOCK
+            </div>
+          )}
+
           {/* Low-stock urgency indicator (matches BYD Shark 6 screenshot p.76) */}
           {product.stock <= 5 && product.stock > 0 && (
             <div className="mt-3">
@@ -161,28 +176,42 @@ export default function ProductDetailPage() {
           {/* Quantity + ADD TO CART + BUY IT NOW */}
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <div className="inline-flex items-center border border-neutral-300 rounded-lg">
-              <button onClick={() => setQty(Math.max(1, qty - 1))} className="px-3.5 py-3 hover:bg-neutral-100">
+              <button
+                onClick={() => setQty(Math.max(1, qty - 1))}
+                disabled={outOfStock || qty <= 1}
+                className="px-3.5 py-3 hover:bg-neutral-100 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
                 <Minus className="w-4 h-4" />
               </button>
-              <span className="px-4 font-bold text-sm">{qty}</span>
-              <button onClick={() => setQty(qty + 1)} className="px-3.5 py-3 hover:bg-neutral-100">
+              <span className="px-4 font-bold text-sm">{outOfStock ? 0 : qty}</span>
+              <button
+                onClick={() => setQty(Math.min(remainingStock || 1, qty + 1))}
+                disabled={outOfStock || remainingStock <= 0 || qty >= remainingStock}
+                className="px-3.5 py-3 hover:bg-neutral-100 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
                 <Plus className="w-4 h-4" />
               </button>
             </div>
 
             <button
-              onClick={() => addToCart(product, qty)}
-              className="flex-1 bg-[#D4AF37] hover:bg-[#E5C158] text-black font-black text-sm uppercase py-3.5 px-6 rounded-lg transition"
+              onClick={() => {
+                if (outOfStock || remainingStock <= 0) return;
+                addToCart(product, Math.min(remainingStock, qty));
+                setQty(1);
+              }}
+              disabled={outOfStock || remainingStock <= 0}
+              className="flex-1 bg-[#D4AF37] hover:bg-[#E5C158] text-black font-black text-sm uppercase py-3.5 px-6 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#D4AF37]"
             >
-              ADD TO CART
+              {outOfStock ? 'OUT OF STOCK' : remainingStock <= 0 ? 'MAX STOCK IN CART' : 'ADD TO CART'}
             </button>
           </div>
 
           <button
             onClick={handleBuyNow}
-            className="mt-3 w-full bg-[#111111] hover:bg-neutral-800 text-white font-black text-sm uppercase py-3.5 rounded-lg transition"
+            disabled={outOfStock}
+            className="mt-3 w-full bg-[#111111] hover:bg-neutral-800 text-white font-black text-sm uppercase py-3.5 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#111111]"
           >
-            BUY IT NOW
+            {outOfStock ? 'OUT OF STOCK' : 'BUY IT NOW'}
           </button>
 
           <p className="mt-4 text-xs text-neutral-600 flex items-center gap-2">

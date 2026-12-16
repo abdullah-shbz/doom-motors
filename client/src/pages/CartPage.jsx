@@ -77,7 +77,8 @@ export default function CartPage() {
                       <span className="px-3.5 text-sm font-bold">{item.quantity}</span>
                       <button
                         onClick={() => updateQty(item.product, item.quantity + 1)}
-                        className="px-3 py-1.5 hover:bg-neutral-100 rounded-r-full"
+                        disabled={typeof item.stock === 'number' && item.quantity >= item.stock}
+                        className="px-3 py-1.5 hover:bg-neutral-100 rounded-r-full disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         <Plus className="w-3.5 h-3.5" />
                       </button>

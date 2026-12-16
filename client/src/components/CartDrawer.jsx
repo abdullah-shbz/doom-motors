@@ -69,7 +69,8 @@ export default function CartDrawer() {
                       <span className="px-2.5 text-xs font-bold">{item.quantity}</span>
                       <button
                         onClick={() => updateQty(item.product, item.quantity + 1)}
-                        className="px-2.5 py-1 hover:bg-neutral-100 rounded-r-full"
+                        disabled={typeof item.stock === 'number' && item.quantity >= item.stock}
+                        className="px-2.5 py-1 hover:bg-neutral-100 rounded-r-full disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         <Plus className="w-3 h-3" />
                       </button>
