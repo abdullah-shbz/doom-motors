@@ -93,8 +93,8 @@ router.post('/', optionalAuth, async (req, res, next) => {
     }
 
     // Direct Brevo email fallback (n8n also handles email/WhatsApp/AI analysis)
-    const emailed = await sendOrderInvoiceEmail(order);
-    if (emailed) order.invoiceEmailSent = true;
+   // const emailed = await sendOrderInvoiceEmail(order);
+    // if (emailed) order.invoiceEmailSent = true;
     await order.save();
 
     // Trigger n8n workflows asynchronously (non-blocking)
