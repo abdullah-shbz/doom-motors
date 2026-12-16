@@ -1,18 +1,38 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 520" width="1440" height="520">
   <defs>
     <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#090D0B"/>
-      <stop offset="55%" stop-color="#064E3B"/>
-      <stop offset="100%" stop-color="#1E293B"/>
+      <stop offset="0%" stop-color="#090D0B" />
+      <stop offset="55%" stop-color="#064E3B" />
+      <stop offset="100%" stop-color="#1E293B" />
+    </linearGradient>
+    <linearGradient id="goldFade" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#D4AF37" stop-opacity="0" />
+      <stop offset="50%" stop-color="#D4AF37" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#D4AF37" stop-opacity="0.05" />
     </linearGradient>
   </defs>
-  <rect width="1440" height="520" fill="url(#g)"/>
-  <circle cx="1224" cy="104" r="166" fill="#D4AF37" opacity="0.16"/>
-  <circle cx="216" cy="442" r="130" fill="#CBD5E1" opacity="0.12"/>
-  <rect x="28" y="24" rx="14" ry="14" width="175" height="30" fill="#0B0D0C" stroke="#D4AF37" stroke-width="1" opacity="0.92"/>
+  <rect width="1440" height="520" fill="url(#g)" />
+  <circle cx="1224" cy="104" r="166" fill="#D4AF37" opacity="0.16" />
+  <circle cx="216" cy="442" r="130" fill="#CBD5E1" opacity="0.12" />
+
+  
+  <rect x="28" y="24" rx="14" ry="14" width="175" height="30" fill="#0B0D0C" stroke="#D4AF37" stroke-width="1" opacity="0.92" />
   <text x="115" y="44" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="800" fill="#D4AF37" text-anchor="middle">DOOM MOTORS</text>
-  <text x="720" y="260" font-family="Inter, Arial, sans-serif" font-size="44" font-weight="900" fill="#FFFFFF" text-anchor="middle">ASLI WAALA AA GAYA HAI</text>
-  <text x="720" y="322" font-family="Inter, Arial, sans-serif" font-size="21" font-weight="600" fill="#CBD5E1" text-anchor="middle">18+ Branches Across Pakistan | 25,000+ Genuine Car Accessories &amp; Maximus PPF</text>
-  <rect x="630" y="374" rx="8" ry="8" width="180" height="30" fill="#D4AF37" opacity="0.18"/>
+
+  
+  <g transform="translate(830, 125)">
+    <line x1="40" y1="30" x2="520" y2="30" stroke="url(#goldFade)" stroke-width="2" />
+    <line x1="110" y1="52" x2="540" y2="52" stroke="#CBD5E1" stroke-opacity="0.16" stroke-width="1.5" />
+    <path d="M55 185 Q130 175 215 128 Q285 92 385 96 Q455 100 510 142 Q545 156 560 185" fill="none" stroke="#D4AF37" stroke-width="3.5" stroke-linecap="round" opacity="0.55" />
+    <path d="M195 142 Q280 108 380 112 Q435 115 478 145 Z" fill="#D4AF37" opacity="0.08" />
+    <circle cx="155" cy="192" r="34" fill="#090D0B" stroke="#D4AF37" stroke-width="2.5" opacity="0.55" />
+    <circle cx="155" cy="192" r="14" fill="none" stroke="#CBD5E1" stroke-width="1.5" opacity="0.35" />
+    <circle cx="455" cy="192" r="34" fill="#090D0B" stroke="#D4AF37" stroke-width="2.5" opacity="0.55" />
+    <circle cx="455" cy="192" r="14" fill="none" stroke="#CBD5E1" stroke-width="1.5" opacity="0.35" />
+    <line x1="20" y1="228" x2="565" y2="228" stroke="url(#goldFade)" stroke-width="2" />
+  </g>
+
+  
+  <rect x="630" y="374" rx="8" ry="8" width="180" height="30" fill="#D4AF37" opacity="0.18" />
   <text x="720" y="394" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#D4AF37" text-anchor="middle">DOOM MOTORS EDITION</text>
 </svg>

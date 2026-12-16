@@ -149,7 +149,7 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto relative">
           <img
             src="/images/hero-banner.svg"
-            alt="DOOM Motors — Asli Waala Aa Gaya Hai"
+            alt="DOOM Motors - Built to Do'ominate the Road"
             className="w-full h-[260px] sm:h-[380px] lg:h-[440px] object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/30 to-transparent flex items-center">
@@ -158,7 +158,7 @@ export default function HomePage() {
                 18+ Branches Across Pakistan
               </span>
               <h1 className="text-3xl sm:text-5xl font-black italic tracking-tight leading-tight">
-                ASLI WAALA <span className="text-[#D4AF37]">AA GAYA HAI</span>
+                BUILT TO <span className="text-[#D4AF37]">DO&apos;OMINATE</span> THE ROAD
               </h1>
               <p className="mt-3 text-sm sm:text-base text-neutral-200">
                 25,000+ genuine car accessories, Maximus LEDs, alloy rims, and dedicated 1-day PPF &amp; Detailing studios.
@@ -612,10 +612,10 @@ export default function HomePage() {
         <p className="text-sm font-extrabold">Pakistan&apos;s Largest Car Accessories &amp; PPF Store</p>
         <p className="text-xs text-neutral-500">18+ Branches Nationwide</p>
         <a
-          href="tel:03111222357"
+          href="tel:03344424882"
           className="inline-flex items-center gap-2 mt-3 bg-[#064E3B] hover:bg-emerald-800 text-white text-xs font-extrabold px-6 py-3 rounded-lg"
         >
-          <Phone className="w-4 h-4" /> Call Now: 03111 222 357
+          <Phone className="w-4 h-4" /> Call Now: 0334-4424882
         </a>
       </section>
 

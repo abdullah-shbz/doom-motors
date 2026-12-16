@@ -98,7 +98,7 @@ export default function Navbar() {
       {showPromo && (
         <div className="bg-[#111111] text-white text-xs py-2 px-4 flex items-center justify-center relative">
           <a
-            href={`https://wa.me/${import.meta.env.VITE_WHATSAPP_NUMBER || '923111222357'}`}
+            href={`https://wa.me/${import.meta.env.VITE_WHATSAPP_NUMBER || '923344424882'}`}
             target="_blank"
             rel="noreferrer"
             className="flex items-center gap-2 font-medium hover:text-[#D4AF37] transition"

@@ -18,7 +18,7 @@ export default function Footer() {
           <Headphones className="w-6 h-6 text-neutral-600 shrink-0 mt-0.5" />
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wider text-neutral-900">CUSTOMER SUPPORT</p>
-            <p className="text-xs text-neutral-500 mt-0.5 underline">0311-1222357</p>
+            <p className="text-xs text-neutral-500 mt-0.5 underline">0334-4424882</p>
           </div>
         </div>
         <div className="flex items-start gap-3">
@@ -44,10 +44,10 @@ export default function Footer() {
             <h4 className="font-bold text-neutral-900 mb-4">Contact Us</h4>
             <div className="space-y-2.5 text-neutral-600 text-xs">
               <p className="flex items-center gap-2">
-                <Mail className="w-4 h-4" /> sales@doommotors.pk
+                <Mail className="w-4 h-4" /> m.abdullah.shahbaz85707@gmail.com
               </p>
               <p className="flex items-center gap-2">
-                <Phone className="w-4 h-4" /> 0311-1222357
+                <Phone className="w-4 h-4" /> 0334-4424882
               </p>
             </div>
             <Link

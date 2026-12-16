@@ -41,7 +41,7 @@ export default function ChatwootWidget() {
     document.body.appendChild(script);
   }, []);
 
-  // const whatsappNum = import.meta.env.VITE_WHATSAPP_NUMBER || '923111222357';
+  // const whatsappNum = import.meta.env.VITE_WHATSAPP_NUMBER || '923344424882';
 
   return null;
 
@@ -53,7 +53,7 @@ export default function ChatwootWidget() {
       )}`}
       target="_blank"
       rel="noreferrer"
-      title="Chat on WhatsApp (0311-1222357)"
+      title="Chat on WhatsApp (0334-4424882)"
       className="fixed bottom-24 right-5 z-40 w-12 h-12 rounded-full bg-[#25D366] hover:bg-green-600 text-white shadow-xl flex items-center justify-center transition transform hover:scale-105"
     >
       <MessageCircle className="w-6 h-6" />

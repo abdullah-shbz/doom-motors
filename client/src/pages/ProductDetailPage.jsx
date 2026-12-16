@@ -263,7 +263,7 @@ export default function ProductDetailPage() {
           </div>
 
           <a
-            href={`https://wa.me/${import.meta.env.VITE_WHATSAPP_NUMBER || '923111222357'}?text=${encodeURIComponent(
+            href={`https://wa.me/${import.meta.env.VITE_WHATSAPP_NUMBER || '923344424882'}?text=${encodeURIComponent(
               `Salam! I have a question about ${product.title} (SKU: ${product.sku})`
             )}`}
             target="_blank"

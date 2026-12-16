@@ -9,7 +9,7 @@ const FAQS = [
   ['Which cities do you have branches in?', 'We operate 18+ outlets across 5 cities: Lahore, Rawalpindi, Faisalabad, Sialkot, and Multan.'],
   ['Which branches install PPF?', 'Dedicated PPF & Detailing Studios operate in DHA Lahore, Faisal Town, Johar Town, Rawalpindi DHA Phase 1, Faisalabad D-Ground, Sialkot Kashmir Road, and Multan Bosan Road.'],
   ['How long does a full-car PPF installation take?', 'Full-car Maximus TPU PPF is completed within 1 working day, including a complimentary 10-day aftercare check-up.'],
-  ['Do I need an appointment?', 'Walk-ins are welcome for accessories. For PPF, ceramic coatings, and detailing, call or WhatsApp 0311-1222357 to book a studio bay.'],
+  ['Do I need an appointment?', 'Walk-ins are welcome for accessories. For PPF, ceramic coatings, and detailing, call or WhatsApp 0334-4424882 to book a studio bay.'],
 ];
 
 export default function StoreLocatorPage() {
@@ -144,13 +144,13 @@ export default function StoreLocatorPage() {
                 <Navigation className="w-3.5 h-3.5" /> Directions
               </a>
               <a
-                href={`tel:${(b.phones?.[0] || '03111222357').replace(/-/g, '')}`}
+                href={`tel:${(b.phones?.[0] || '03344424882').replace(/-/g, '')}`}
                 className="bg-[#D4AF37] text-black text-xs font-bold py-2.5 rounded-lg flex items-center justify-center gap-1.5"
               >
                 <Phone className="w-3.5 h-3.5" /> Call branch
               </a>
               <a
-                href={`https://wa.me/${b.whatsapp || '923111222357'}`}
+                href={`https://wa.me/${b.whatsapp || '923344424882'}`}
                 target="_blank"
                 rel="noreferrer"
                 className="bg-[#25D366] text-white text-xs font-bold py-2.5 rounded-lg flex items-center justify-center gap-1.5"

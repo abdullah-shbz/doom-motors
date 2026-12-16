@@ -41,10 +41,10 @@ export default function ContactPage() {
 
         <div className="space-y-3 text-sm pt-2">
           <p className="flex items-center gap-3 font-semibold">
-            <Phone className="w-5 h-5 text-emerald-900" /> 0311-1222357 (10 AM – 9 PM Daily)
+            <Phone className="w-5 h-5 text-emerald-900" /> 0334-4424882 (10 AM – 9 PM Daily)
           </p>
           <p className="flex items-center gap-3 font-semibold">
-            <Mail className="w-5 h-5 text-emerald-900" /> sales@doommotors.pk
+            <Mail className="w-5 h-5 text-emerald-900" /> m.abdullah.shahbaz85707@gmail.com
           </p>
           <p className="flex items-center gap-3 text-neutral-600">
             <MapPin className="w-5 h-5 text-emerald-900 shrink-0" /> 18+ Outlets across Lahore, Rawalpindi, Faisalabad, Sialkot &amp; Multan
