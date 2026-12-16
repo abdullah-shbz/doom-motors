@@ -70,11 +70,6 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="mt-5 p-3.5 rounded-xl bg-slate-100 border border-emerald-900/25 text-[11px] text-neutral-700 space-y-1">
-          <p className="font-bold text-neutral-900">Seeded Demo Accounts:</p>
-          <p>Admin: <code className="font-mono">admin@sehgalmotors.pk</code> / <code className="font-mono">Admin@12345</code></p>
-          <p>Customer: <code className="font-mono">customer@sehgalmotors.pk</code> / <code className="font-mono">Customer@12345</code></p>
-        </div>
 
         <p className="text-center text-xs text-neutral-600 mt-5">
           New customer?{' '}
