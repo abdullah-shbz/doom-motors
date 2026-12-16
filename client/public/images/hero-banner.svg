@@ -1,38 +1,126 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 520" width="1440" height="520">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 600" width="1600" height="600" preserveAspectRatio="xMidYMid slice">
   <defs>
-    <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#090D0B" />
-      <stop offset="55%" stop-color="#064E3B" />
-      <stop offset="100%" stop-color="#1E293B" />
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#050807" />
+      <stop offset="48%" stop-color="#071B15" />
+      <stop offset="100%" stop-color="#064030" />
     </linearGradient>
-    <linearGradient id="goldFade" x1="0%" y1="0%" x2="100%" y2="0%">
+
+    <radialGradient id="emeraldGlow" cx="75%" cy="50%" r="42%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.24" />
+      <stop offset="50%" stop-color="#064E3B" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#050807" stop-opacity="0" />
+    </radialGradient>
+
+    <radialGradient id="goldGlow" cx="77%" cy="46%" r="26%">
+      <stop offset="0%" stop-color="#D4AF37" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#D4AF37" stop-opacity="0" />
+    </radialGradient>
+
+    <linearGradient id="leftVignette" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#040706" stop-opacity="0.82" />
+      <stop offset="42%" stop-color="#040706" stop-opacity="0.35" />
+      <stop offset="65%" stop-color="#040706" stop-opacity="0" />
+    </linearGradient>
+
+    <linearGradient id="ribbonSheen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E2E8F0" stop-opacity="0.06" />
+      <stop offset="50%" stop-color="#10B981" stop-opacity="0.05" />
+      <stop offset="100%" stop-color="#D4AF37" stop-opacity="0.02" />
+    </linearGradient>
+
+    <linearGradient id="goldStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F6E299" stop-opacity="0.95" />
+      <stop offset="50%" stop-color="#D4AF37" stop-opacity="0.8" />
+      <stop offset="100%" stop-color="#8C6D1F" stop-opacity="0.25" />
+    </linearGradient>
+
+    <linearGradient id="goldLine" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#D4AF37" stop-opacity="0" />
-      <stop offset="50%" stop-color="#D4AF37" stop-opacity="0.45" />
-      <stop offset="100%" stop-color="#D4AF37" stop-opacity="0.05" />
+      <stop offset="45%" stop-color="#F3D97C" stop-opacity="0.7" />
+      <stop offset="100%" stop-color="#D4AF37" stop-opacity="0" />
     </linearGradient>
+
+    <linearGradient id="silverStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E5E7EB" stop-opacity="0.45" />
+      <stop offset="55%" stop-color="#9CA3AF" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#E5E7EB" stop-opacity="0.05" />
+    </linearGradient>
+
+    <linearGradient id="silverLine" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E5E7EB" stop-opacity="0" />
+      <stop offset="50%" stop-color="#E5E7EB" stop-opacity="0.3" />
+      <stop offset="100%" stop-color="#E5E7EB" stop-opacity="0" />
+    </linearGradient>
+
+    <linearGradient id="paneBack" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#064E3B" stop-opacity="0.03" />
+    </linearGradient>
+
+    <linearGradient id="paneMid" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E5E7EB" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#0F2921" stop-opacity="0.18" />
+    </linearGradient>
+
+    <linearGradient id="paneFront" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F6E299" stop-opacity="0.14" />
+      <stop offset="45%" stop-color="#08241C" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#050A08" stop-opacity="0.72" />
+    </linearGradient>
+
+    <pattern id="microGrid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="#E2E8F0" stroke-width="0.75" stroke-opacity="0.035" />
+    </pattern>
+
+    <pattern id="goldDots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#D4AF37" fill-opacity="0.22" />
+    </pattern>
   </defs>
-  <rect width="1440" height="520" fill="url(#g)" />
-  <circle cx="1224" cy="104" r="166" fill="#D4AF37" opacity="0.16" />
-  <circle cx="216" cy="442" r="130" fill="#CBD5E1" opacity="0.12" />
 
-  
-  <rect x="28" y="24" rx="14" ry="14" width="175" height="30" fill="#0B0D0C" stroke="#D4AF37" stroke-width="1" opacity="0.92" />
-  <text x="115" y="44" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="800" fill="#D4AF37" text-anchor="middle">DOOM MOTORS</text>
+  <!-- Base Dark Emerald Gradient & Subtle Architectural Grid -->
+  <rect width="1600" height="600" fill="url(#bgGrad)" />
+  <rect width="1600" height="600" fill="url(#microGrid)" />
 
-  
-  <g transform="translate(830, 125)">
-    <line x1="40" y1="30" x2="520" y2="30" stroke="url(#goldFade)" stroke-width="2" />
-    <line x1="110" y1="52" x2="540" y2="52" stroke="#CBD5E1" stroke-opacity="0.16" stroke-width="1.5" />
-    <path d="M55 185 Q130 175 215 128 Q285 92 385 96 Q455 100 510 142 Q545 156 560 185" fill="none" stroke="#D4AF37" stroke-width="3.5" stroke-linecap="round" opacity="0.55" />
-    <path d="M195 142 Q280 108 380 112 Q435 115 478 145 Z" fill="#D4AF37" opacity="0.08" />
-    <circle cx="155" cy="192" r="34" fill="#090D0B" stroke="#D4AF37" stroke-width="2.5" opacity="0.55" />
-    <circle cx="155" cy="192" r="14" fill="none" stroke="#CBD5E1" stroke-width="1.5" opacity="0.35" />
-    <circle cx="455" cy="192" r="34" fill="#090D0B" stroke="#D4AF37" stroke-width="2.5" opacity="0.55" />
-    <circle cx="455" cy="192" r="14" fill="none" stroke="#CBD5E1" stroke-width="1.5" opacity="0.35" />
-    <line x1="20" y1="228" x2="565" y2="228" stroke="url(#goldFade)" stroke-width="2" />
+  <!-- Ambient Studio Glows (Right Side Only) -->
+  <rect width="1600" height="600" fill="url(#emeraldGlow)" />
+  <rect width="1600" height="600" fill="url(#goldGlow)" />
+
+  <!-- Sleek Diagonal Metallic Ribbons -->
+  <polygon points="1030,0 1135,0 875,600 770,600" fill="url(#ribbonSheen)" />
+  <polygon points="1310,0 1475,0 1215,600 1050,600" fill="url(#ribbonSheen)" />
+  <line x1="1030" y1="0" x2="770" y2="600" stroke="url(#silverLine)" stroke-width="1" />
+  <line x1="1135" y1="0" x2="875" y2="600" stroke="url(#goldLine)" stroke-width="1.2" />
+  <line x1="1475" y1="0" x2="1215" y2="600" stroke="url(#silverLine)" stroke-width="1" />
+
+  <!-- Precision Concentric Rings -->
+  <circle cx="1195" cy="300" r="228" fill="none" stroke="url(#silverStroke)" stroke-width="1" stroke-dasharray="4 10" />
+  <circle cx="1195" cy="300" r="186" fill="none" stroke="url(#goldStroke)" stroke-width="1" stroke-opacity="0.45" />
+
+  <!-- Subtle Horizontal Axis Line -->
+  <line x1="910" y1="300" x2="1480" y2="300" stroke="url(#silverStroke)" stroke-width="0.8" stroke-opacity="0.5" />
+
+  <!-- Layered Protective Glass / PPF Geometric Planes -->
+  <g transform="translate(1152 300) rotate(45)">
+    <rect x="-102" y="-102" width="204" height="204" rx="26" fill="url(#paneBack)" stroke="url(#silverStroke)" stroke-width="1.2" />
   </g>
 
-  
-  <rect x="630" y="374" rx="8" ry="8" width="180" height="30" fill="#D4AF37" opacity="0.18" />
-  <text x="720" y="394" font-family="Inter, Arial, sans-serif" font-size="12" font-weight="700" fill="#D4AF37" text-anchor="middle">DOOM MOTORS EDITION</text>
+  <g transform="translate(1195 300) rotate(45)">
+    <rect x="-102" y="-102" width="204" height="204" rx="26" fill="url(#paneMid)" stroke="url(#silverStroke)" stroke-width="1.4" />
+  </g>
+
+  <g transform="translate(1238 300) rotate(45)">
+    <rect x="-102" y="-102" width="204" height="204" rx="26" fill="url(#paneFront)" stroke="url(#goldStroke)" stroke-width="1.8" />
+    <rect x="-76" y="-76" width="152" height="152" rx="18" fill="none" stroke="url(#goldStroke)" stroke-width="0.9" stroke-opacity="0.55" />
+    <rect x="-26" y="-26" width="52" height="52" rx="8" fill="#D4AF37" fill-opacity="0.12" stroke="#F6E299" stroke-width="1.2" stroke-opacity="0.8" />
+  </g>
+
+  <!-- Minimal Gold Micro-Dot Accent -->
+  <rect x="1390" y="458" width="128" height="80" fill="url(#goldDots)" />
+
+  <!-- Left Vignette for Crisp Headline Contrast -->
+  <rect width="1600" height="600" fill="url(#leftVignette)" />
+
+  <!-- Subtle Bottom Metallic Gold Edge -->
+  <rect x="0" y="598" width="1600" height="2" fill="url(#goldStroke)" fill-opacity="0.4" />
 </svg>
