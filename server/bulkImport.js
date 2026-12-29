@@ -3,7 +3,7 @@ const readline = require("readline");
 
 const BASE_URL = "https://sehgalmotors.pk";
 const OUT_FILE = "./scraped_products.ndjson";
-const MAX_PAGES = 40; // 40 * 250 = 10,000 max (raise later if needed)
+const MAX_PAGES = 100; // 100 * 250 = 25,000 max (raise later if needed)
 const DELAY_MS = 800;
 
 const IGNORE_TAGS = new Set([
