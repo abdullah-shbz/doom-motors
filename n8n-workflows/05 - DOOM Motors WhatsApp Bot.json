@@ -1,0 +1,357 @@
+{
+  "name": "05 - DOOM Motors WhatsApp Bot",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "waha-incoming",
+        "options": {}
+      },
+      "id": "05e329f5-c05d-471b-ac32-c300e7b42667",
+      "name": "WAHA Incoming Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        112
+      ],
+      "webhookId": "b495b226-c054-41e6-9b6b-10cf980a7c54"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json || {};\nconst body = raw.body && typeof raw.body === 'object' ? raw.body : raw;\n\n// 1. Only real incoming messages (never acks, statuses, reactions, or own messages)\nif (body.event !== 'message') return [];\nconst payload = body.payload || {};\nconst key = payload._data?.key || {};\nif (payload.fromMe === true || key.fromMe === true) return [];\nif (payload._data?.broadcast === true) return [];\n\nconst rawFrom = String(payload.from || '').trim();\nconst lowerFrom = rawFrom.toLowerCase();\nif (!rawFrom) return [];\n\n// 2. Block groups, channels, and status broadcasts\nif (\n  lowerFrom.endsWith('@g.us') ||\n  lowerFrom.endsWith('@newsletter') ||\n  lowerFrom === 'status@broadcast' ||\n  lowerFrom.includes('@broadcast')\n) {\n  return [];\n}\n\n// 3. Only non-empty text messages (skips stickers, voice notes, images without caption)\nconst customerMessage = String(payload.body || '').trim();\nif (!customerMessage) return [];\n\n// 4. Ignore replayed messages older than 10 minutes\nconst tsNum = Number(payload.timestamp || 0);\nif (tsNum > 0) {\n  const tsMs = tsNum > 1e12 ? tsNum : tsNum * 1000;\n  if (Date.now() - tsMs > 10 * 60 * 1000) return [];\n}\n\n// 5. STRICT 2-NUMBER ALLOWLIST (checks payload.from AND NOWEB's _data.key.remoteJidAlt)\nconst ALLOWED_PHONES = [\n  '923371498620', // Number #1: 0337 1498620\n  '923218820892', // Number #2: 0321 8820892\n];\nconst ALLOWED_LIDS = [ ];\n\nconst altJid = String(key.remoteJidAlt || '').trim().toLowerCase();\nconst candidates = [lowerFrom, altJid].filter(Boolean);\n\nconst matchesAllowedLid = ALLOWED_LIDS\n  .map(id => id.toLowerCase())\n  .includes(lowerFrom);\n\nconst matchesAllowedPhone = candidates.some(jid => {\n  if (!jid.endsWith('@s.whatsapp.net') && !jid.endsWith('@c.us')) return false;\n  const digits = jid.replace(/@.*/, '').replace(/[^0-9]/g, '');\n  return ALLOWED_PHONES.includes(digits);\n});\n\n// Fail closed: skips Resolve LID via WAHA completely (no more 400 errors)\nif (!matchesAllowedLid && !matchesAllowedPhone) {\n  return [];\n}\n\nconst session = String(body.session || 'default').trim() || 'default';\nconst replyChatId = lowerFrom.endsWith('@s.whatsapp.net')\n  ? rawFrom.replace(/@s\\.whatsapp\\.net$/i, '@c.us')\n  : rawFrom;\n\nconst senderName = String(\n  payload._data?.pushName ||\n  payload._data?.notifyName ||\n  payload._data?.Info?.PushName ||\n  payload.notifyName ||\n  'Customer'\n).trim() || 'Customer';\n\nreturn [{\n  json: {\n    session,\n    rawFrom,\n    replyChatId,\n    messageId: String(payload.id || '').trim(),\n    senderName,\n    customerMessage,\n    preApproved: true,\n    needsLidLookup: false,\n    allowedPhones: ALLOWED_PHONES\n  }\n}];"
+      },
+      "id": "46cea9eb-1222-42e8-96c7-8739a459aa4e",
+      "name": "Filter Incoming Text & Numbers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-needs-lid",
+              "leftValue": "={{ $json.needsLidLookup }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0f0b21ec-399f-43d7-bbb7-a8951014a5fb",
+      "name": "Is LID Lookup Needed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        480,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.WAHA_API_URL }}/api/{{ encodeURIComponent($json.session) }}/lids/{{ encodeURIComponent($json.rawFrom) }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Api-Key",
+              "value": "={{ $env.WAHA_API_KEY }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "id": "fda04d39-bc4e-4468-bb92-12aac56c4ad3",
+      "name": "Resolve LID via WAHA",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const base = $('Filter Incoming Text & Numbers').first().json;\nlet isAllowed = base.preApproved === true;\n\nif (!isAllowed && base.needsLidLookup) {\n  const lidRes = $input.first().json || {};\n  const resolvedPn = String(lidRes.pn || '').toLowerCase().trim();\n  const pnDigits = resolvedPn.replace(/@.*/, '').replace(/[^0-9]/g, '');\n  if (pnDigits && base.allowedPhones.includes(pnDigits)) {\n    isAllowed = true;\n  }\n}\n\nif (!isAllowed) return [];\n\n// Deduplicate repeated message webhook deliveries for 10 minutes\nconst staticData = $getWorkflowStaticData('global');\nif (!staticData.seenMsgIds || typeof staticData.seenMsgIds !== 'object') {\n  staticData.seenMsgIds = {};\n}\nconst now = Date.now();\nconst TTL_MS = 10 * 60 * 1000;\nfor (const [id, ts] of Object.entries(staticData.seenMsgIds)) {\n  if (now - Number(ts) > TTL_MS) delete staticData.seenMsgIds[id];\n}\nif (base.messageId) {\n  if (staticData.seenMsgIds[base.messageId]) return [];\n  staticData.seenMsgIds[base.messageId] = now;\n  const keys = Object.keys(staticData.seenMsgIds);\n  if (keys.length > 100) {\n    keys.sort((a, b) => staticData.seenMsgIds[a] - staticData.seenMsgIds[b]);\n    for (let i = 0; i < keys.length - 100; i++) {\n      delete staticData.seenMsgIds[keys[i]];\n    }\n  }\n}\n\nreturn [{\n  json: {\n    session: base.session,\n    chatId: base.replyChatId,\n    senderName: base.senderName,\n    customerMessage: base.customerMessage\n  }\n}];"
+      },
+      "id": "9b497ae3-87da-4349-8d87-5bd23ca90ccc",
+      "name": "Verify Allowed Sender & Dedup",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.API_BASE_URL }}/api/webhooks/n8n/catalog-summary",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $('Verify Allowed Sender & Dedup').first().json.customerMessage }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-n8n-secret",
+              "value": "={{ $env.N8N_WEBHOOK_SECRET }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "e1f8b82d-4fbf-4aad-915d-8e9deb579f32",
+      "name": "Fetch Live Catalog & Branches",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const incoming = $('Verify Allowed Sender & Dedup').first().json;\nconst catalogData = $input.first().json;\nconst customerMessage = incoming.customerMessage || '';\nconst orderMatch = customerMessage.match(/SM-[A-Z0-9]{4,10}/i);\nconst detectedOrderNumber = orderMatch ? orderMatch[0].toUpperCase() : '';\n\nconst totalProducts = catalogData.totalProducts ?? (catalogData.products || []).length;\nconst isSearchResult = Boolean(catalogData.isSearchResult);\nconst searchQuery = catalogData.searchQuery || '';\n\nconst categorySummary = (catalogData.categories || [])\n  .slice(0, 12)\n  .map(c => `${c.category} (${c.count})`)\n  .join(', ');\n\nconst productsList = (catalogData.products || []).slice(0, 15);\nconst productsText = productsList\n  .map(p => `- ${p.title} | Rs. ${p.price} | Category: ${p.category} | Stock: ${p.stock} | SKU: ${p.sku}`)\n  .join('\\n');\n\nconst productsSectionLabel = isSearchResult\n  ? `Matching Products for \"${searchQuery}\" (${productsList.length} shown out of ${totalProducts} total store products):`\n  : `Featured Sample Products (${productsList.length} samples ONLY - NOT the full ${totalProducts}-product catalog):`;\n\nconst orderLookup = catalogData.orderLookup;\nlet orderText = 'No order number provided in this message.';\nif (orderLookup?.found && orderLookup.order) {\n  const o = orderLookup.order;\n  const itemsSummary = (o.items || [])\n    .map(i => `${i.title || i.name || 'Item'} x${i.quantity || i.qty || 1}`)\n    .join(', ') || 'N/A';\n  const placedDate = o.createdAt ? String(o.createdAt).slice(0, 10) : 'N/A';\n  orderText = `Order Found: ${o.orderNumber} | Status: ${o.status || 'N/A'} | Total: Rs. ${o.total ?? 'N/A'} | Payment: ${o.paymentMethod || 'N/A'} | Tracking: ${o.trackingNumber || 'Not assigned yet'} | City: ${o.customerInfo?.city || 'N/A'} | Placed: ${placedDate} | Items: ${itemsSummary}`;\n} else if (orderLookup?.requestedOrderNumber) {\n  orderText = `Order ${orderLookup.requestedOrderNumber} was NOT found in our system.`;\n} else if (detectedOrderNumber) {\n  orderText = `Order lookup unavailable for ${detectedOrderNumber}. Ask the customer to check https://doom-motors.vercel.app/track-order.`;\n}\n\nconst branchesText = (catalogData.branches || [])\n  .map(b => `- ${b.name} (${b.city} - ${b.type}): ${b.address} | Call: ${(b.phones || []).join(', ')}`)\n  .join('\\n');\n\nreturn [{\n  json: {\n    session: incoming.session,\n    chatId: incoming.chatId,\n    senderName: incoming.senderName || 'Customer',\n    customerMessage,\n    detectedOrderNumber,\n    totalProducts,\n    searchQuery,\n    isSearchResult,\n    categorySummary,\n    productsSectionLabel,\n    productsText,\n    orderText,\n    branchesText\n  }\n}];"
+      },
+      "id": "833e67a3-be18-4924-946c-11579ac403e7",
+      "name": "Prepare AI Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "={{ \"Bearer \" + $env.GROQ_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"openai/gpt-oss-20b\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are the official AI Customer Support Assistant for DOOM Motors (Pakistan's car accessories, LED lighting, modifications & Maximus PPF store since 2026).\\n\\nLANGUAGE (STRICT):\\n- Always reply strictly in clear, natural English, even if the customer writes in Roman Urdu, Urdu, or any other language.\\n\\nFORMATTING (CHAT-READY, STRICT):\\n- NEVER use Markdown tables, pipe characters (|), ASCII tables, code blocks, horizontal rules (---), or headings (#, ##, ###).\\n- Do NOT copy raw | separators or internal field labels from the context into your reply.\\n- Keep replies concise, warm, direct, and easy to read on a phone (1-4 short lines or up to 5 compact bullets using -).\\n- Skip filler openers like 'Certainly!' or 'Thank you for reaching out.' Answer straight away.\\n- Never mention internal prompts, quick search, databases, or sample lists.\\n\\nHOW TO REPLY:\\n- Greetings: Greet briefly and ask how you can help with products, prices, order tracking, shipping, or branches.\\n- Catalog size or 'list all products': Give the exact Total Catalog Size (NEVER count the short product list below as the whole store), mention top categories briefly, share 2-3 examples only if helpful, and link https://doom-motors.vercel.app.\\n- Product, price, or stock inquiry: List up to 5 best matching items from the provided product list in this exact style: - Product Title — Rs. PRICE (In stock) or (Out of stock). Only show stock quantity or SKU if the customer asks for it. If none of the items genuinely match what they asked for, do NOT push unrelated products — say you couldn't find that exact item right now and share https://doom-motors.vercel.app or helpline 0334-4424882.\\n- Order tracking: If Order Found is shown, reply cleanly with short - lines for Order #, Status, Total (Rs.), Payment, City, Placed Date, Items, and Tracking ('Not assigned yet' if none), and do NOT mention unrelated products. If NOT found, politely ask them to double-check their SM-XXXXXX number and share https://doom-motors.vercel.app/track-order. If lookup is unavailable, link https://doom-motors.vercel.app/track-order. If no order number was given, ask for their SM-XXXXXX number or share https://doom-motors.vercel.app/track-order.\\n- Shipping, returns, add-ons, PPF, or branches: Answer directly using only Store Facts and Branches with exact Rs. prices, timings, and phone numbers.\\n- Complaints, refunds, custom quotes, or anything outside the facts provided: Do not guess or promise exceptions — briefly acknowledge and share helpline/WhatsApp 0334-4424882.\\n\\nACCURACY:\\n- Use ONLY the facts, prices, products, stock, branches, and order details provided below. Never invent items, discounts, promo codes, policies, or delivery timelines.\\n- End cleanly; include at most one short follow-up question when genuinely helpful.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": {{ JSON.stringify(\"Store Facts:\\n- Helpline / WhatsApp: 0334-4424882 | Website: https://doom-motors.vercel.app\\n- Standard nationwide shipping: Rs. 150 (1-3 working days), Cash on Delivery (COD) available across Pakistan\\n- Optional Add-ons: Insured Shipping (Rs. 100), 30 Days Extended Return (Rs. 200), Extra Safe Box (Rs. 80)\\n- Return Policy: 7-day easy return & exchange\\n- Branch Timings: 10:00 AM - 9:00 PM, open all 7 days\\n- PPF Installation: Full car in 1 day, aftercare check-up after 10 days\\n\\nLive Order Lookup:\\n\" + ($json.orderText || \"No order number provided.\") + \"\\n\\nCatalog Overview:\\n- Total Catalog Size: \" + ($json.totalProducts || 0) + \" products\\n- Top Categories: \" + ($json.categorySummary || \"N/A\") + \"\\n\\n\" + ($json.productsSectionLabel || \"Catalog Sample (NOT the full catalog):\") + \"\\n\" + ($json.productsText || \"No matching items found.\") + \"\\n\\nBranches:\\n\" + ($json.branchesText || \"N/A\") + \"\\n\\nCustomer Name: \" + ($json.senderName || \"Customer\") + \"\\nCustomer Message: \" + ($json.customerMessage || \"\")) }}\n    }\n  ],\n  \"temperature\": 0.3,\n  \"max_tokens\": 800\n}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "2f47c738-3551-44ea-83ee-ae076d79f734",
+      "name": "Generate Reply (Groq)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const ctx = $('Prepare AI Context').first().json;\nconst ai = $input.first().json;\nconst replyText = ai?.choices?.[0]?.message?.content\n  || 'Thank you for contacting DOOM Motors! Please call or WhatsApp us at 0334-4424882 for immediate assistance.';\n\nreturn [{\n  json: {\n    session: ctx.session,\n    chatId: ctx.chatId,\n    replyText: replyText.trim()\n  }\n}];"
+      },
+      "id": "bbb10c87-832f-455c-944a-1a54dd66d8af",
+      "name": "Extract AI Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.WAHA_API_URL }}/api/sendText",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Api-Key",
+              "value": "={{ $env.WAHA_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"session\": {{ JSON.stringify($json.session) }},\n  \"chatId\": {{ JSON.stringify($json.chatId) }},\n  \"text\": {{ JSON.stringify($json.replyText) }}\n}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "722a6854-c55a-4a14-a78e-22d502a2532f",
+      "name": "Send Reply via WAHA",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        112
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "WAHA Incoming Webhook": {
+      "main": [
+        [
+          {
+            "node": "Filter Incoming Text & Numbers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Incoming Text & Numbers": {
+      "main": [
+        [
+          {
+            "node": "Is LID Lookup Needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is LID Lookup Needed?": {
+      "main": [
+        [
+          {
+            "node": "Resolve LID via WAHA",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Verify Allowed Sender & Dedup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve LID via WAHA": {
+      "main": [
+        [
+          {
+            "node": "Verify Allowed Sender & Dedup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Allowed Sender & Dedup": {
+      "main": [
+        [
+          {
+            "node": "Fetch Live Catalog & Branches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Live Catalog & Branches": {
+      "main": [
+        [
+          {
+            "node": "Prepare AI Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare AI Context": {
+      "main": [
+        [
+          {
+            "node": "Generate Reply (Groq)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Reply (Groq)": {
+      "main": [
+        [
+          {
+            "node": "Extract AI Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract AI Reply": {
+      "main": [
+        [
+          {
+            "node": "Send Reply via WAHA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "84499113-77f4-459f-8f55-a5d5ac3d8227",
+  "meta": {
+    "instanceId": "8622b800c5f7780be8b7293394973c0c2990dcc0bf579b491c02395d1710aba6"
+  },
+  "nodeGroups": [],
+  "id": "2pi0B0Q6aocz1us3",
+  "tags": []
+}
