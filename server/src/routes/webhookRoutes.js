@@ -51,8 +51,14 @@ router.use(verifyN8nSecret);
 router.get('/catalog-summary', async (req, res, next) => {
   try {
     const projection = 'title sku price category brand stock slug';
-    const rawQuery = String(req.query.q || '').trim().slice(0, 200);
-    const terms = extractSearchTerms(rawQuery);
+    const rawQuery = String(req.query.q || '').trim().slice(0, 500);
+    const orderMatch = rawQuery.match(/SM-[A-Z0-9]{4,10}/i);
+    const detectedOrderNumber = orderMatch ? orderMatch[0].toUpperCase() : '';
+
+    // Exclude order numbers from product search terms so order-only messages skip catalog regex scans
+    const terms = extractSearchTerms(rawQuery).filter(
+      (t) => !/^sm-[a-z0-9]{4,10}$/i.test(t)
+    );
     const searchQuery = terms.join(' ');
     const isSearchResult = terms.length > 0;
     const resultLimit = isSearchResult ? 15 : 10;
@@ -112,7 +118,7 @@ router.get('/catalog-summary', async (req, res, next) => {
       return matches;
     };
 
-    const [totalProducts, categoryRows, products, branches] = await Promise.all([
+    const [totalProducts, categoryRows, products, branches, orderDoc] = await Promise.all([
       Product.countDocuments(),
       Product.aggregate([
         { $group: { _id: '$category', count: { $sum: 1 } } },
@@ -121,12 +127,25 @@ router.get('/catalog-summary', async (req, res, next) => {
       ]),
       searchProducts(),
       Branch.find().select('name city type address phones hours').lean(),
+      detectedOrderNumber
+        ? Order.findOne({ orderNumber: detectedOrderNumber })
+            .select('orderNumber status total paymentMethod trackingNumber createdAt customerInfo.city items')
+            .lean()
+        : Promise.resolve(null),
     ]);
 
     const categories = categoryRows.map((row) => ({
       category: row._id || 'Uncategorized',
       count: row.count,
     }));
+
+    const orderLookup = detectedOrderNumber
+      ? {
+          requestedOrderNumber: detectedOrderNumber,
+          found: Boolean(orderDoc),
+          order: orderDoc || null,
+        }
+      : null;
 
     res.json({
       totalProducts,
@@ -135,6 +154,7 @@ router.get('/catalog-summary', async (req, res, next) => {
       categories,
       products,
       branches,
+      orderLookup,
     });
   } catch (err) {
     next(err);
