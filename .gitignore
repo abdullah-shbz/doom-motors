@@ -38,3 +38,6 @@ n8n_data/
 # Local Snapshots & Backups
 snapshots/
 *.bak
+
+server/scraped_products.ndjson
+ngrok-chat.yml

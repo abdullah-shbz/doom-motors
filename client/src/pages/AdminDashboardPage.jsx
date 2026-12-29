@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   Package,
@@ -12,8 +12,25 @@ import {
   Sparkles,
   FileText,
   X,
+  ChevronLeft,
+  ChevronRight,
+  Search,
 } from 'lucide-react';
 import api, { getApiOrigin } from '../api/axios';
+
+const ADMIN_PAGE_LIMIT = 50;
+
+const CATEGORIES = [
+  'LED & Lighting',
+  'Exterior',
+  'Interior',
+  'Car Care',
+  'Modifications',
+  'Gadgets',
+  'Paint Protection Film',
+  'Alloy Rims',
+  'Horns',
+];
 
 const EMPTY_PRODUCT = {
   title: '',
@@ -27,10 +44,40 @@ const EMPTY_PRODUCT = {
   images: ['/images/product-placeholder.svg'],
 };
 
+function getPageRange(current, totalPages) {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  if (current <= 4) {
+    return [1, 2, 3, 4, 5, '...', totalPages];
+  }
+  if (current >= totalPages - 3) {
+    return [
+      1,
+      '...',
+      totalPages - 4,
+      totalPages - 3,
+      totalPages - 2,
+      totalPages - 1,
+      totalPages,
+    ];
+  }
+  return [1, '...', current - 1, current, current + 1, '...', totalPages];
+}
+
 export default function AdminDashboardPage() {
   const [tab, setTab] = useState('analytics');
   const [analytics, setAnalytics] = useState(null);
   const [products, setProducts] = useState([]);
+  const [productPage, setProductPage] = useState(1);
+  const [productPages, setProductPages] = useState(1);
+  const [productTotal, setProductTotal] = useState(0);
+  const [productsLoading, setProductsLoading] = useState(false);
+  const [searchInput, setSearchInput] = useState('');
+  const [productSearch, setProductSearch] = useState('');
+  const [productCategory, setProductCategory] = useState('ALL');
+  const [jumpPage, setJumpPage] = useState('');
+
   const [orders, setOrders] = useState([]);
   const [users, setUsers] = useState([]);
   const [inquiries, setInquiries] = useState([]);
@@ -41,29 +88,94 @@ export default function AdminDashboardPage() {
   const [uploading, setUploading] = useState(false);
   const [toast, setToast] = useState('');
 
+  const productsReqRef = useRef(0);
+
   const showToast = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(''), 3500);
   };
 
-  const loadAll = async () => {
-    const [an, pr, or, us, inq] = await Promise.allSettled([
+  const loadMeta = useCallback(async () => {
+    const [an, or, us, inq] = await Promise.allSettled([
       api.get('/admin/analytics'),
-      api.get('/products?limit=100'),
       api.get('/orders'),
       api.get('/admin/users'),
       api.get('/admin/inquiries'),
     ]);
     if (an.status === 'fulfilled') setAnalytics(an.value.data);
-    if (pr.status === 'fulfilled') setProducts(pr.value.data.products || []);
     if (or.status === 'fulfilled') setOrders(or.value.data.orders || []);
     if (us.status === 'fulfilled') setUsers(us.value.data.users || []);
     if (inq.status === 'fulfilled') setInquiries(inq.value.data.inquiries || []);
-  };
+  }, []);
+
+  const loadProducts = useCallback(async (page, search, category) => {
+    const reqId = ++productsReqRef.current;
+    setProductsLoading(true);
+    try {
+      const params = new URLSearchParams();
+      params.set('limit', String(ADMIN_PAGE_LIMIT));
+      params.set('page', String(page));
+      if (category && category !== 'ALL') params.set('category', category);
+      if (search) params.set('search', search);
+
+      const res = await api.get(`/products?${params.toString()}`);
+      if (reqId !== productsReqRef.current) return;
+      setProducts(res.data.products || []);
+      setProductTotal(res.data.total || 0);
+      setProductPages(res.data.pages || 1);
+    } catch {
+      if (reqId !== productsReqRef.current) return;
+      setProducts([]);
+      setProductTotal(0);
+      setProductPages(1);
+    } finally {
+      if (reqId === productsReqRef.current) setProductsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    loadAll();
-  }, []);
+    loadMeta();
+  }, [loadMeta]);
+
+  useEffect(() => {
+    loadProducts(productPage, productSearch, productCategory);
+  }, [loadProducts, productPage, productSearch, productCategory]);
+
+  // Debounce search input so we don't hit MongoDB on every keystroke
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const trimmed = searchInput.trim();
+      if (trimmed !== productSearch) {
+        setProductPage(1);
+        setProductSearch(trimmed);
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [searchInput, productSearch]);
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    const trimmed = searchInput.trim();
+    if (trimmed !== productSearch || productPage !== 1) {
+      setProductPage(1);
+      setProductSearch(trimmed);
+    }
+  };
+
+  const goToProductPage = (nextPage) => {
+    const target = Math.max(1, Math.min(nextPage, productPages || 1));
+    setProductPage(target);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleJumpSubmit = (e) => {
+    e.preventDefault();
+    const num = parseInt(jumpPage, 10);
+    if (!Number.isNaN(num)) {
+      goToProductPage(num);
+      setJumpPage('');
+    }
+  };
 
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -102,20 +214,26 @@ export default function AdminDashboardPage() {
     setModalOpen(false);
     setEditingId(null);
     setForm(EMPTY_PRODUCT);
-    loadAll();
+    loadMeta();
+    loadProducts(productPage, productSearch, productCategory);
   };
 
   const handleDeleteProduct = async (id) => {
     if (!window.confirm('Delete this product?')) return;
     await api.delete(`/products/${id}`);
     showToast('Product deleted');
-    loadAll();
+    loadMeta();
+    if (products.length === 1 && productPage > 1) {
+      setProductPage(productPage - 1);
+    } else {
+      loadProducts(productPage, productSearch, productCategory);
+    }
   };
 
   const handleOrderUpdate = async (orderId, status, trackingNumber) => {
     await api.put(`/orders/${orderId}/status`, { status, trackingNumber });
     showToast('Order updated');
-    loadAll();
+    loadMeta();
   };
 
   const handleRetriggerN8n = async (orderId) => {
@@ -127,8 +245,13 @@ export default function AdminDashboardPage() {
     const nextRole = u.role === 'admin' ? 'customer' : 'admin';
     await api.put(`/admin/users/${u._id}/role`, { role: nextRole });
     showToast(`${u.name} is now ${nextRole}`);
-    loadAll();
+    loadMeta();
   };
+
+  const totalListingsCount = analytics?.kpis?.totalProducts ?? productTotal;
+  const startItem = productTotal === 0 ? 0 : (productPage - 1) * ADMIN_PAGE_LIMIT + 1;
+  const endItem = Math.min(productPage * ADMIN_PAGE_LIMIT, productTotal);
+  const pageItems = getPageRange(productPage, productPages);
 
   return (
     <div className="max-w-7xl mx-auto px-4 lg:px-8 py-8">
@@ -150,7 +273,11 @@ export default function AdminDashboardPage() {
       <div className="mt-6 flex flex-wrap gap-2">
         {[
           { id: 'analytics', label: 'Analytics & AI Insights', icon: BarChart3 },
-          { id: 'products', label: `Listings (${products.length})`, icon: Package },
+          {
+            id: 'products',
+            label: `Listings (${Number(totalListingsCount).toLocaleString()})`,
+            icon: Package,
+          },
           { id: 'orders', label: `Orders (${orders.length})`, icon: ShoppingCart },
           { id: 'users', label: `Users (${users.length})`, icon: Users },
           { id: 'inquiries', label: `Inquiries (${inquiries.length})`, icon: MessageSquare },
@@ -177,7 +304,7 @@ export default function AdminDashboardPage() {
             {[
               ['Total Revenue', `PKR Rs. ${Number(analytics.kpis.totalRevenue).toLocaleString()}`],
               ['Total Orders', analytics.kpis.totalOrders],
-              ['Active Products', analytics.kpis.totalProducts],
+              ['Active Products', Number(analytics.kpis.totalProducts).toLocaleString()],
               ['Registered Users', analytics.kpis.totalUsers],
             ].map(([label, val]) => (
               <div key={label} className="bg-white border border-neutral-200 rounded-2xl p-5">
@@ -256,7 +383,50 @@ export default function AdminDashboardPage() {
       {/* TAB 2: MANAGE PRODUCTS */}
       {tab === 'products' && (
         <div className="mt-6">
-          <div className="flex justify-end mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+              <form onSubmit={handleSearchSubmit} className="relative flex-1 max-w-sm">
+                <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder="Search title, SKU, or brand..."
+                  className="w-full border border-neutral-300 rounded-lg pl-8 pr-8 py-2 text-xs font-medium focus:outline-none focus:border-[#111111]"
+                />
+                {searchInput && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchInput('');
+                      setProductSearch('');
+                      setProductPage(1);
+                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700"
+                    aria-label="Clear search"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </form>
+
+              <select
+                value={productCategory}
+                onChange={(e) => {
+                  setProductCategory(e.target.value);
+                  setProductPage(1);
+                }}
+                className="border border-neutral-300 rounded-lg px-3 py-2 text-xs font-semibold"
+              >
+                <option value="ALL">All Categories</option>
+                {CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <button
               onClick={() => {
                 setEditingId(null);
@@ -267,6 +437,19 @@ export default function AdminDashboardPage() {
             >
               <Plus className="w-4 h-4" /> Add Product
             </button>
+          </div>
+
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600 font-semibold">
+            <span>
+              {productsLoading
+                ? 'Loading products...'
+                : `Showing ${startItem.toLocaleString()}–${endItem.toLocaleString()} of ${productTotal.toLocaleString()} products`}
+            </span>
+            {productPages > 1 && (
+              <span>
+                Page {productPage} of {productPages}
+              </span>
+            )}
           </div>
 
           <div className="overflow-x-auto border border-neutral-200 rounded-2xl">
@@ -282,53 +465,147 @@ export default function AdminDashboardPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-200">
-                {products.map((p) => (
-                  <tr key={p._id}>
-                    <td className="p-3 flex items-center gap-3">
-                      <img src={p.images?.[0]} alt={p.title} className="w-10 h-10 rounded object-cover border" />
-                      <span className="font-bold line-clamp-1 max-w-xs">{p.title}</span>
-                    </td>
-                    <td className="p-3 font-mono">{p.sku}</td>
-                    <td className="p-3">{p.category}</td>
-                    <td className="p-3 font-bold">Rs. {Number(p.price).toLocaleString()}</td>
-                    <td className="p-3">
-                      <span className={`font-bold ${p.stock <= 5 ? 'text-red-600' : 'text-emerald-700'}`}>
-                        {p.stock}
-                      </span>
-                    </td>
-                    <td className="p-3 text-right space-x-2">
-                      <button
-                        onClick={() => {
-                          setEditingId(p._id);
-                          setForm({
-                            title: p.title,
-                            sku: p.sku,
-                            price: p.price,
-                            compareAtPrice: p.compareAtPrice || '',
-                            category: p.category,
-                            brand: p.brand || 'Maximus',
-                            stock: p.stock,
-                            description: p.description || '',
-                            images: p.images?.length ? p.images : ['/images/product-placeholder.svg'],
-                          });
-                          setModalOpen(true);
-                        }}
-                        className="p-1.5 rounded bg-neutral-100 hover:bg-neutral-200"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        onClick={() => handleDeleteProduct(p._id)}
-                        className="p-1.5 rounded bg-red-50 text-red-600 hover:bg-red-100"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                {productsLoading ? (
+                  <tr>
+                    <td colSpan={6} className="p-10 text-center text-neutral-500">
+                      Loading listings...
                     </td>
                   </tr>
-                ))}
+                ) : products.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="p-10 text-center text-neutral-500">
+                      No products matched your search or category filter.
+                    </td>
+                  </tr>
+                ) : (
+                  products.map((p) => (
+                    <tr key={p._id}>
+                      <td className="p-3 flex items-center gap-3">
+                        <img
+                          src={p.images?.[0] || '/images/product-placeholder.svg'}
+                          alt={p.title}
+                          onError={(e) => {
+                            e.currentTarget.onerror = null;
+                            e.currentTarget.src = '/images/product-placeholder.svg';
+                          }}
+                          className="w-10 h-10 rounded object-cover border shrink-0"
+                        />
+                        <span className="font-bold line-clamp-1 max-w-xs">{p.title}</span>
+                      </td>
+                      <td className="p-3 font-mono">{p.sku}</td>
+                      <td className="p-3">{p.category}</td>
+                      <td className="p-3 font-bold">Rs. {Number(p.price).toLocaleString()}</td>
+                      <td className="p-3">
+                        <span className={`font-bold ${p.stock <= 5 ? 'text-red-600' : 'text-emerald-700'}`}>
+                          {p.stock}
+                        </span>
+                      </td>
+                      <td className="p-3 text-right space-x-2 whitespace-nowrap">
+                        <button
+                          onClick={() => {
+                            setEditingId(p._id);
+                            setForm({
+                              title: p.title,
+                              sku: p.sku,
+                              price: p.price,
+                              compareAtPrice: p.compareAtPrice || '',
+                              category: p.category,
+                              brand: p.brand || 'Maximus',
+                              stock: p.stock,
+                              description: p.description || '',
+                              images: p.images?.length ? p.images : ['/images/product-placeholder.svg'],
+                            });
+                            setModalOpen(true);
+                          }}
+                          className="p-1.5 rounded bg-neutral-100 hover:bg-neutral-200"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteProduct(p._id)}
+                          className="p-1.5 rounded bg-red-50 text-red-600 hover:bg-red-100"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
+
+          {/* Pagination Bar */}
+          {productPages > 1 && (
+            <div className="mt-6 flex flex-col items-center gap-3">
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  disabled={productPage <= 1 || productsLoading}
+                  onClick={() => goToProductPage(productPage - 1)}
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-neutral-300 text-xs font-bold text-neutral-800 hover:bg-neutral-100 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                >
+                  <ChevronLeft className="w-4 h-4" /> Prev
+                </button>
+
+                {pageItems.map((item, idx) =>
+                  item === '...' ? (
+                    <span
+                      key={`dots-${idx}`}
+                      className="px-2 text-xs font-bold text-neutral-400 select-none"
+                    >
+                      ...
+                    </span>
+                  ) : (
+                    <button
+                      key={item}
+                      type="button"
+                      disabled={productsLoading}
+                      onClick={() => goToProductPage(item)}
+                      className={`min-w-[36px] h-9 px-3 rounded-lg border text-xs font-bold transition ${
+                        item === productPage
+                          ? 'bg-[#111111] text-[#D4AF37] border-[#111111]'
+                          : 'bg-white text-neutral-800 border-neutral-300 hover:bg-neutral-100'
+                      }`}
+                    >
+                      {item}
+                    </button>
+                  )
+                )}
+
+                <button
+                  type="button"
+                  disabled={productPage >= productPages || productsLoading}
+                  onClick={() => goToProductPage(productPage + 1)}
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-neutral-300 text-xs font-bold text-neutral-800 hover:bg-neutral-100 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                >
+                  Next <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              <form onSubmit={handleJumpSubmit} className="flex items-center gap-2">
+                <label htmlFor="admin-jump-page" className="text-xs font-semibold text-neutral-500">
+                  Jump to page:
+                </label>
+                <input
+                  id="admin-jump-page"
+                  type="number"
+                  min={1}
+                  max={productPages}
+                  value={jumpPage}
+                  onChange={(e) => setJumpPage(e.target.value)}
+                  placeholder={`1–${productPages}`}
+                  className="w-20 border border-neutral-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-center focus:outline-none focus:border-[#111111]"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 rounded-lg bg-[#111111] text-[#D4AF37] text-xs font-bold hover:opacity-90 transition"
+                >
+                  Go
+                </button>
+              </form>
+            </div>
+          )}
         </div>
       )}
 
@@ -478,7 +755,7 @@ export default function AdminDashboardPage() {
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
                 className="border border-neutral-300 rounded-lg px-2 py-2 text-xs"
               >
-                {['LED & Lighting', 'Exterior', 'Interior', 'Car Care', 'Modifications', 'Gadgets', 'Paint Protection Film', 'Alloy Rims', 'Horns'].map((c) => (
+                {CATEGORIES.map((c) => (
                   <option key={c}>{c}</option>
                 ))}
               </select>
