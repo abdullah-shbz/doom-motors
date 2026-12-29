@@ -1,0 +1,146 @@
+{
+  "name": "02 - DOOM Motors Order Analysis & Fraud/Priority AI",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "order-analysis",
+        "options": {}
+      },
+      "id": "node-order-webhook",
+      "name": "New Order Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        224,
+        304
+      ],
+      "webhookId": "9816fe1f-888c-4241-b204-855627f9f13a"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "={{ \"Bearer \" + $env.GROQ_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"openai/gpt-oss-20b\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You analyze e-commerce orders for DOOM Motors (Pakistan). Return ONLY valid JSON with keys: riskLevel ('Low' | 'Medium' | 'High'), summary (1-2 concise sentences), recommendedAction (1 short actionable instruction for fulfillment team).\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": {{ JSON.stringify(\"Analyze this order. Rules: High value COD (> Rs. 25,000) should be Medium or High risk requiring phone confirmation before dispatch. Check if WhatsApp/phone and address look complete. Mention any add-ons selected.\\n\\nOrder Payload:\\n\" + JSON.stringify($json.body)) }}\n    }\n  ],\n  \"temperature\": 0.2,\n  \"response_format\": {\n    \"type\": \"json_object\"\n  }\n}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "node-gemini-analyze",
+      "name": "AI Order Risk & Fulfillment Analysis",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const order = $('New Order Webhook').first().json.body;\nconst rawText = $input.first().json?.choices?.[0]?.message?.content || '{}';\nlet parsed = { riskLevel: 'Low', summary: 'Standard COD order ready for dispatch.', recommendedAction: 'Pack and ship via standard courier.' };\ntry {\n  parsed = JSON.parse(rawText.replace(/```json|```/g, '').trim());\n} catch (e) {}\n\nreturn [{\n  json: {\n    orderId: order.orderId,\n    orderNumber: order.orderNumber,\n    total: order.total,\n    city: order.customerInfo?.city || order.shippingAddress?.city || 'Pakistan',\n    riskLevel: parsed.riskLevel || 'Low',\n    summary: parsed.summary || 'Automated analysis complete.',\n    recommendedAction: parsed.recommendedAction || 'Proceed with fulfillment.'\n  }\n}];"
+      },
+      "id": "node-parse-analysis",
+      "name": "Parse AI Analysis JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        736,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.API_BASE_URL }}/api/webhooks/n8n/order-analysis",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-n8n-secret",
+              "value": "={{ $env.N8N_WEBHOOK_SECRET }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"orderId\": {{ JSON.stringify($json.orderId) }},\n  \"riskLevel\": {{ JSON.stringify($json.riskLevel) }},\n  \"summary\": {{ JSON.stringify($json.summary) }},\n  \"recommendedAction\": {{ JSON.stringify($json.recommendedAction) }}\n}",
+        "options": {}
+      },
+      "id": "node-save-analysis",
+      "name": "Save Analysis to MongoDB via API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1008,
+        304
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "New Order Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Order Risk & Fulfillment Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Order Risk & Fulfillment Analysis": {
+      "main": [
+        [
+          {
+            "node": "Parse AI Analysis JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI Analysis JSON": {
+      "main": [
+        [
+          {
+            "node": "Save Analysis to MongoDB via API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "85835835-1bc3-44f6-a522-64423cf49902",
+  "meta": {
+    "instanceId": "8622b800c5f7780be8b7293394973c0c2990dcc0bf579b491c02395d1710aba6"
+  },
+  "nodeGroups": [],
+  "id": "q151BpaWtAeplx5Z",
+  "tags": []
+}

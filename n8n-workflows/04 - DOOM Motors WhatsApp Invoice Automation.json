@@ -1,0 +1,147 @@
+{
+  "name": "04 - DOOM Motors WhatsApp Invoice Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-invoice",
+        "options": {}
+      },
+      "id": "99e1cb70-4315-4b98-8297-3b5747d1f9c9",
+      "name": "WhatsApp Invoice Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        128,
+        -144
+      ],
+      "webhookId": "46713bed-ac07-4eb7-b595-30167e911c90"
+    },
+    {
+      "parameters": {
+        "jsCode": "const o = $input.first().json.body || $input.first().json;\nlet rawPhone = String(o.customerInfo?.phone || '').replace(/[^0-9]/g, '');\nif (rawPhone.startsWith('03')) rawPhone = '92' + rawPhone.slice(1);\nelse if (rawPhone.startsWith('3') && rawPhone.length === 10) rawPhone = '92' + rawPhone;\n\nconst itemsList = (o.items || []).map(i => `\\u2022 ${i.title} x${i.quantity} \\u2014 Rs. ${(i.price * i.quantity).toLocaleString()}`).join('\\n');\n\nconst message = `*DOOM MOTORS \\u2014 Order Confirmed!*\\n\\n` +\n  `Order #: *${o.orderNumber}*\\n` +\n  `Customer: ${o.customerInfo?.firstName || ''} ${o.customerInfo?.lastName || ''}\\n` +\n  `City: ${o.customerInfo?.city || ''}\\n\\n` +\n  `*Items:*\\n${itemsList}\\n\\n` +\n  `Shipping: Rs. ${(o.shippingFee || 150).toLocaleString()}\\n` +\n  `*Grand Total: PKR Rs. ${(o.total || 0).toLocaleString()}* (${o.paymentMethod || 'COD'})\\n` +\n  (o.invoiceUrl ? `\\nPDF Invoice: ${o.invoiceUrl}\\n` : '') +\n  `\\nDelivery in 1-3 working days. Need help? Call 0311-1222357.`;\n\nreturn [{\n  json: {\n    orderId: o.orderId,\n    phone: rawPhone,\n    message\n  }\n}];"
+      },
+      "id": "8439a2a3-28fb-4a92-b724-1efa4b2fa761",
+      "name": "Format Pakistani Phone & Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        368,
+        -144
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.WAHA_API_URL }}/api/sendText",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Api-Key",
+              "value": "={{ $env.WAHA_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"session\": \"default\",\n  \"chatId\": \"{{ $json.phone }}@c.us\",\n  \"text\": {{ JSON.stringify($json.message) }}\n}",
+        "options": {}
+      },
+      "id": "ae1560d7-5a5e-49d8-843c-2425668757e0",
+      "name": "Send WhatsApp via WAHA",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        624,
+        -144
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.API_BASE_URL }}/api/webhooks/n8n/invoice-status",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-n8n-secret",
+              "value": "={{ $env.N8N_WEBHOOK_SECRET }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"orderId\": {{ JSON.stringify($('Format Pakistani Phone & Message').first().json.orderId) }},\n  \"whatsappInvoiceSent\": true\n}",
+        "options": {}
+      },
+      "id": "9f7a5995-13d9-42c3-af8e-d84c25a89966",
+      "name": "Mark WhatsApp Sent in API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        896,
+        -144
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "WhatsApp Invoice Webhook": {
+      "main": [
+        [
+          {
+            "node": "Format Pakistani Phone & Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Pakistani Phone & Message": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp via WAHA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp via WAHA": {
+      "main": [
+        [
+          {
+            "node": "Mark WhatsApp Sent in API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a3cafd2d-e51c-4ece-928d-db985f355c43",
+  "meta": {
+    "instanceId": "8622b800c5f7780be8b7293394973c0c2990dcc0bf579b491c02395d1710aba6"
+  },
+  "nodeGroups": [],
+  "id": "6vMcgNekmKYVq0ND",
+  "tags": []
+}
